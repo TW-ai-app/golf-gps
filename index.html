@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Golf GPS</title>
+<meta name="description" content="Live GPS yardages for Ayrshire golf courses: front, middle and back of the green, hazards and tap-to-measure.">
+<meta name="theme-color" content="#123d24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#123d24;--panel:#0d2e1b;--ink:#f3f7f1;--dim:#a9c4ad;--line:rgba(255,255,255,.14);--accent:#ffd84a;--blue:#3b8cff;--warn:#ffb4a2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* top: course + hole */
+header{display:flex;gap:6px;align-items:center;padding:8px 10px;background:var(--panel)}
+header select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#174a2c;padding:0 8px;font-size:16px}
+#hole{flex:none;width:7.5em}
+.nav{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#174a2c;font-size:20px;line-height:1}
+
+/* big yards */
+#yards{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:end;text-align:center;padding:6px 10px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+#yards div span{display:block;font-size:13px;color:var(--dim)}
+#yards b{display:block;font:700 34px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#yards .mid b{font-size:52px;color:#fff}
+#yards .mid span{color:var(--accent);font-weight:600}
+#sub{grid-column:1/-1;font-size:14px;color:var(--dim);margin-top:4px;min-height:1.4em}
+#sub b{display:inline;font-size:14px;color:var(--ink)}
+
+/* map */
+main{flex:1;position:relative}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;background:#3d7a37;touch-action:manipulation}
+#map .yd{fill:#fff;font-weight:700;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:.25em;stroke-linejoin:round}
+#hz{margin:0;padding:6px 10px;list-style:none;display:flex;gap:6px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}
+#hz:empty{display:none}
+#hz li{flex:none;background:#174a2c;border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
+#hz li b{font-variant-numeric:tabular-nums}
+#hz .w::before,#hz .b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+#hz .b::before{background:#ecdfb4}#hz .w::before{background:#4b8fc6}
+#clear{position:absolute;right:8px;top:8px;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:rgba(9,30,17,.85);font-size:14px}
+
+/* bottom bar */
+footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center}
+#go{flex:1;min-height:52px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700;font-size:17px}
+#go.on{background:#1b5e35;border:1px solid var(--line)}
+#more{flex:none;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#174a2c}
+#status{padding:4px 12px 6px;font-size:13px;color:var(--dim);background:var(--panel);min-height:1.6em}
+#status.warn{color:var(--warn)}
+
+/* settings sheet */
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);max-height:88vh;background:#f6f8f4;color:#13261a}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.sheet{padding:18px;overflow:auto;max-height:88vh}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.sheet h3{margin:18px 0 6px;font-size:16px}
+.sheet p{margin:6px 0;font-size:15px}
+.sheet textarea{width:100%;min-height:84px;border-radius:10px;border:1px solid #b8c7b9;padding:8px;font-size:15px}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sheet button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #b8c7b9;background:#fff}
+.sheet .pri{background:#1b5e35;color:#fff;border-color:#1b5e35}
+.sheet label{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.sheet label input{width:22px;height:22px}
+.sheet small{color:#4d6352}
+#clubList{margin:6px 0 0;padding-left:18px;font-size:14px;columns:2}
+</style>
+</head>
+<body>
+<header>
+  <label class="vh" for="course">Course</label><select id="course"></select>
+  <button class="nav" id="prev" type="button" aria-label="Previous hole">‹</button>
+  <label class="vh" for="hole">Hole</label><select id="hole"></select>
+  <button class="nav" id="next" type="button" aria-label="Next hole">›</button>
+</header>
+<section id="yards" aria-live="polite" aria-label="Yards to the green">
+  <div><span>Front</span><b id="yF">–</b></div>
+  <div class="mid"><span>Middle</span><b id="yM">–</b></div>
+  <div><span>Back</span><b id="yB">–</b></div>
+  <p id="sub"></p>
+</section>
+<ul id="hz" aria-label="Hazards ahead"></ul>
+<main>
+  <svg id="map" role="img" aria-label="Hole map" preserveAspectRatio="xMidYMid meet"></svg>
+  <button id="clear" type="button" hidden>Clear measure</button>
+</main>
+<div id="status" role="status">Tap the map to measure, or use your location.</div>
+<footer>
+  <button id="go" type="button">📍 Use my location</button>
+  <button id="more" type="button" aria-haspopup="dialog">Clubs &amp; help</button>
+</footer>
+
+<dialog id="sheet" aria-labelledby="shT"><div class="sheet">
+  <h2 id="shT">Golf GPS</h2>
+  <p>Your location is used only on this phone. It is never sent or saved anywhere.</p>
+  <label><input type="checkbox" id="auto" checked> Pick the hole for me from where I am</label>
+  <label><input type="checkbox" id="awake" checked> Keep the screen on while tracking</label>
+  <h3>My clubs</h3>
+  <p>In the Hub, open Golf, then <b>Copy my clubs for GPS</b> under My bag, and paste here. They stay on this phone.</p>
+  <label class="vh" for="clubsIn">Paste your clubs</label>
+  <textarea id="clubsIn" placeholder="Paste from the Hub"></textarea>
+  <div class="row"><button class="pri" id="clubsSave" type="button">Save clubs</button><button id="clubsDel" type="button">Remove clubs</button></div>
+  <p id="clubsMsg" role="status"></p>
+  <ul id="clubList"></ul>
+  <h3>How to use</h3>
+  <p>Tap <b>Use my location</b> and allow it. Your blue dot moves with you; the big numbers are yards to the front, middle and back of the green on your line. Tap anywhere on the map to measure there and on to the flag.</p>
+  <p>On iPhone add it to your Home Screen (Share, Add to Home Screen); on Android use the menu, Install app. It then opens full screen and works with no signal once loaded.</p>
+  <p><small>Course maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Yardages are a guide.</small></p>
+  <div class="row"><button class="pri" id="shClose" type="button">Done</button></div>
+</div></dialog>
+
+<script src="courses.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), YD=1.09361;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('gps.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('gps.'+k,JSON.stringify(v))}catch{}}};
+
+/* ---------- geometry (same as the Hub's Caddie) ---------- */
+const toXY=(c,ll)=>{const k=Math.cos(c.lat*Math.PI/180);return[(ll[1]-c.lon)*k*111320,(ll[0]-c.lat)*110540]};
+const CMAP={};
+function cmap(c){const id=c.map||c.id;return CMAP[id]||(CMAP[id]=(COURSE_MAP[id]||[]).map(([k,a])=>{const pts=[];for(let i=0;i<a.length;i+=2)pts.push([a[i],a[i+1]]);return{k,pts}}))}
+function centroid(p){let a=0,x=0,y=0;for(let i=0;i<p.length;i++){const s=p[i],t=p[(i+1)%p.length],cr=s[0]*t[1]-t[0]*s[1];a+=cr;x+=(s[0]+t[0])*cr;y+=(s[1]+t[1])*cr}return a?[x/(3*a),y/(3*a)]:p[0]}
+function holeGeo(c,h){if(h._g)return h._g;const line=h.pts.map(p=>toXY(c,p)),end=line[line.length-1];
+  let green=null,best=70;for(const f of cmap(c))if(f.k==='g'){const m=centroid(f.pts),d=Math.hypot(m[0]-end[0],m[1]-end[1]);if(d<best){best=d;green=f}}
+  const flag=green?centroid(green.pts):end,th=Math.atan2(flag[0]-line[0][0],flag[1]-line[0][1]);
+  return h._g={line,green,flag,cos:Math.cos(th),sin:Math.sin(th)}}
+const rot=(g,p)=>[p[0]*g.cos-p[1]*g.sin,-(p[0]*g.sin+p[1]*g.cos)];
+const unrot=(g,q)=>{const u=q[0],v=-q[1];return[u*g.cos+v*g.sin,-u*g.sin+v*g.cos]};
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+/* where a ray from `o` along unit `u` crosses a polygon: distances in metres */
+function crossings(o,u,P){const ts=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],e=[b[0]-a[0],b[1]-a[1]],den=u[0]*e[1]-u[1]*e[0];if(Math.abs(den)<1e-9)continue;
+  const w=[a[0]-o[0],a[1]-o[1]],t=(w[0]*e[1]-w[1]*e[0])/den,s=(w[0]*u[1]-w[1]*u[0])/den;if(s>=0&&s<=1&&t>0)ts.push(t)}return ts}
+/* front / middle / back along your line to the middle of the green */
+function greenYards(g,you){const L=dist(g.flag,you);if(!L)return null;const u=[(g.flag[0]-you[0])/L,(g.flag[1]-you[1])/L];
+  const ts=g.green?crossings(you,u,g.green.pts):[];return{mid:L*YD,front:ts.length>1?Math.min(...ts)*YD:null,back:ts.length>1?Math.max(...ts)*YD:null,u,tf:ts.length>1?Math.min(...ts):null,tb:ts.length>1?Math.max(...ts):null}}
+const segDist=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,u=L?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)):0;return Math.hypot(p[0]-a[0]-u*dx,p[1]-a[1]-u*dy)};
+function holeDist(c,h,p){const g=holeGeo(c,h),pts=[...g.line,g.flag];let d=dist(p,g.flag);for(let i=1;i<pts.length;i++)d=Math.min(d,segDist(p,pts[i-1],pts[i]));return d}
+function nearestHole(ll){let best=null;for(const c of COURSES){const p=toXY(c,ll);if(Math.hypot(p[0],p[1])>6000)continue;for(const h of c.holes){const d=holeDist(c,h,p);if(!best||d<best.d)best={c,h,d}}}return best}
+/* bunkers and water ahead of you on this hole: reach (front edge) and carry (back edge) on your line's direction, side from your line */
+const holeLineDist=(g,p)=>{const pts=[...g.line,g.flag];let d=dist(p,g.flag);for(let i=1;i<pts.length;i++)d=Math.min(d,segDist(p,pts[i-1],pts[i]));return d};
+function hazards(c,g,you,tee){const L=dist(g.flag,you);if(!L)return[];const u=[(g.flag[0]-you[0])/L,(g.flag[1]-you[1])/L],out=[];
+  for(const f of cmap(c)){if(f.k!=='b'&&f.k!=='w')continue;let lo=1e9,hi=-1e9,lat=0;
+    for(const p of f.pts){const w=[p[0]-you[0],p[1]-you[1]],along=w[0]*u[0]+w[1]*u[1];lo=Math.min(lo,along);hi=Math.max(hi,along)}
+    const m=centroid(f.pts),w=[m[0]-you[0],m[1]-you[1]];lat=u[0]*w[1]-u[1]*w[0];
+    /* only this hole's own hazards: near its centre line, ahead of you, beside your line */
+    if(hi<5||lo>L+15||Math.abs(lat)>40||holeLineDist(g,m)>45||(tee&&lo*YD<30))continue;
+    out.push({k:f.k,reach:Math.max(0,lo)*YD,carry:hi*YD,side:Math.abs(lat)<8?'centre':lat>0?'left':'right'})}
+  return out.sort((a,b)=>a.reach-b.reach).slice(0,4)}
+
+/* ---------- state ---------- */
+const S={course:store.get('course',COURSES[0].id),hole:store.get('hole',1),you:null,youLL:null,acc:null,tap:null,watch:null,lock:null,clubs:store.get('clubs',[])};
+const course=()=>COURSES.find(c=>c.id===S.course)||COURSES[0];
+const hole=()=>{const c=course();return c.holes.find(h=>h.n===S.hole)||c.holes[0]};
+function save(){store.set('course',S.course);store.set('hole',S.hole)}
+function fillCourses(){$('course').innerHTML=COURSES.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');$('course').value=course().id}
+function fillHoles(){const c=course();$('hole').innerHTML=c.holes.map(h=>`<option value="${h.n}">Hole ${h.n} · par ${h.par}${h.est?'?':''}</option>`).join('');$('hole').value=String(hole().n)}
+function setHole(c,h){S.course=c.id;S.hole=h.n;S.tap=null;if($('course').value!==c.id){$('course').value=c.id;fillHoles()}$('hole').value=String(h.n);save();render()}
+
+/* ---------- club suggestion from the clubs copied out of the Hub ---------- */
+function clubFor(y){const cs=S.clubs.filter(c=>c.carry>0).sort((a,b)=>a.carry-b.carry);if(!cs.length||!y)return null;
+  return cs.find(c=>c.carry>=y-3)||cs[cs.length-1]}
+
+/* ---------- draw ---------- */
+const FILL={f:'url(#fw)',w:'#4b8fc6',t:'#79bd5e',b:'#ecdfb4',g:'#93d46c'},EDGE={f:'none',w:'#3a77a8',t:'#5f9f48',b:'#cdb981',g:'#5f9f48'},ORDER='fwtbg';
+function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('map');
+  /* is your dot on this hole? */
+  const onHole=S.you&&holeDist(c,h,S.you)<500,you=onHole?S.you:null;
+  /* view: whole hole, or you + green once you are on it */
+  const key=(you?[you,g.flag,...(g.green?g.green.pts:[])]:[...g.line,g.flag,...(g.green?g.green.pts:[])]).map(R);if(S.tap)key.push(R(S.tap));
+  let x0=Math.min(...key.map(p=>p[0])),x1=Math.max(...key.map(p=>p[0])),y0=Math.min(...key.map(p=>p[1])),y1=Math.max(...key.map(p=>p[1]));
+  x0-=35;x1+=35;y0-=45;y1+=35;
+  const vw=svg.clientWidth||360,vh=svg.clientHeight||500,asp=vw/vh;let W=x1-x0,H=y1-y0;
+  if(W/H<asp){const m=(x0+x1)/2;W=H*asp;x0=m-W/2}else{const m=(y0+y1)/2;H=W/asp;y0=m-H/2}
+  const s=W/vw*1.6,pt=p=>{const q=R(p);return q[0].toFixed(1)+','+q[1].toFixed(1)};
+  const inView=f=>f.pts.some(p=>{const q=R(p);return q[0]>x0-80&&q[0]<x0+W+80&&q[1]>y0-80&&q[1]<y0+H+80});
+  const shapes=[...ORDER].map(k=>cmap(c).filter(f=>f.k===k&&inView(f)).map(f=>`<polygon points="${f.pts.map(pt).join(' ')}" fill="${FILL[k]}" stroke="${EDGE[k]}" stroke-width="${(0.8*s).toFixed(2)}"/>`).join('')).join('');
+  const F=R(g.flag),T=R(g.line[0]);
+  const from=you||g.line[0],gy=greenYards(g,from);let over='';
+  if(you){const Y=R(you);
+    if(S.acc)over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${Math.min(S.acc,60).toFixed(1)}" fill="rgba(59,140,255,.18)" stroke="rgba(59,140,255,.5)" stroke-width="${s*.8}"/>`;
+    if(!S.tap)over+=`<line x1="${Y[0].toFixed(1)}" y1="${Y[1].toFixed(1)}" x2="${F[0].toFixed(1)}" y2="${F[1].toFixed(1)}" stroke="#fff" stroke-width="${1.6*s}" stroke-dasharray="${4*s} ${4*s}"/>`;
+    if(gy&&gy.tf!=null)for(const[t,v,lab]of[[gy.tf,gy.front,'F'],[gy.tb,gy.back,'B']]){const q=R([you[0]+gy.u[0]*t,you[1]+gy.u[1]*t]);
+      over+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${3*s}" fill="#fff" stroke="#123" stroke-width="${.8*s}"/><text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" dx="${-7*s}" dy="${4*s}" text-anchor="end" font-size="${11*s}" class="yd">${lab} ${Math.round(v)}</text>`}}
+  if(S.tap){const P=R(S.tap),O=R(from),a=Math.round(dist(from,S.tap)*YD),b=Math.round(dist(S.tap,g.flag)*YD);
+    over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="var(--accent,#ffd84a)" stroke-width="${2.2*s}" stroke-linejoin="round"/>
+      <circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/>
+      <text x="${((O[0]+P[0])/2).toFixed(1)}" y="${((O[1]+P[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${a}</text>
+      <text x="${((P[0]+F[0])/2).toFixed(1)}" y="${((P[1]+F[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${b}</text>`}
+  if(you){const Y=R(you);over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${7*s}" fill="#3b8cff" stroke="#fff" stroke-width="${2.5*s}"/>`}
+  svg.setAttribute('viewBox',`${x0.toFixed(1)} ${y0.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}`);
+  svg.innerHTML=`<defs><pattern id="fw" patternUnits="userSpaceOnUse" width="${16*s}" height="${16*s}"><rect width="${16*s}" height="${16*s}" fill="#6fb257"/><rect width="${16*s}" height="${8*s}" fill="#78bb5f"/></pattern></defs>
+    <rect x="${x0-800}" y="${y0-800}" width="${W+1600}" height="${H+1600}" fill="#3d7a37"/>${shapes}
+    <polyline points="${g.line.map(pt).join(' ')}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="${1.2*s}" stroke-dasharray="${2*s} ${5*s}"/>
+    <circle cx="${T[0].toFixed(1)}" cy="${T[1].toFixed(1)}" r="${3.5*s}" fill="#fff" stroke="#2c5e2a" stroke-width="${s}"/>
+    <g transform="translate(${F[0].toFixed(1)} ${F[1].toFixed(1)}) scale(${s})"><ellipse rx="3" ry="2" fill="#1d2a1f"/><line y2="-24" stroke="#fff" stroke-width="1.6"/><path d="M0 -24l13 5-13 5z" fill="#d6332a"/></g>${over}`;
+  svg.setAttribute('aria-label',`Map of hole ${h.n}, green at the top.${you?' Your position is the blue dot.':''}`);
+  /* yards */
+  const r=v=>v==null?'–':Math.round(v);$('yF').textContent=r(gy&&gy.front);$('yM').textContent=r(gy&&gy.mid);$('yB').textContent=r(gy&&gy.back);
+  const tee=!you,cl=clubFor(gy&&gy.mid);
+  $('sub').innerHTML=`${tee?'From the tee':'From you'} · Hole ${h.n}, par ${h.par}${h.est?'?':''}${S.acc&&you?` · ±${Math.round(S.acc*YD)} yds`:''}${cl&&!tee?` · <b>${esc(cl.name)}</b> (${cl.carry})`:''}`;
+  /* hazards */
+  $('hz').innerHTML=hazards(c,g,from,tee).map(z=>`<li class="${z.k}">${z.k==='w'?'Water':'Bunker'} ${z.side==='centre'?'middle':z.side[0].toUpperCase()} <b>${Math.round(z.reach)}</b>–<b>${Math.round(z.carry)}</b></li>`).join('');
+  $('clear').hidden=!S.tap}
+
+/* ---------- live location ---------- */
+function status(t,warn){$('status').textContent=t;$('status').classList.toggle('warn',!!warn)}
+function onFix(lat,lon,acc){S.youLL=[lat,lon];S.acc=acc;const c=course();
+  if($('auto').checked){const n=nearestHole([lat,lon]),here=holeDist(c,hole(),toXY(c,[lat,lon]));
+    if(n&&n.d<300&&(n.c!==c||n.h.n!==S.hole)&&here>60&&n.d<here-25){setHole(n.c,n.h);status(`On ${n.c.name}, hole ${n.h.n}.`)}}
+  S.you=toXY(course(),[lat,lon]);
+  const d=holeDist(course(),hole(),S.you);
+  if(d>=500){const n=nearestHole([lat,lon]);status(n&&n.d<300?`You're nearer ${n.c.name} hole ${n.h.n}. Pick it, or turn on auto hole.`:'You\'re not on a course in the list. Showing the hole from the tee.',true)}
+  else status(acc>25?`Weak GPS (±${Math.round(acc*YD)} yds). Step into the open if you can.`:'Tracking you. Tap the map to measure.',acc>25);
+  render()}
+function onErr(e){stop();status(e.code===1?'Location is turned off for this page. Allow it in your browser\'s site settings, then try again.':'Couldn\'t get your location. Check location is on, then try again.',true)}
+async function wake(){if(!$('awake').checked||!('wakeLock' in navigator))return;try{S.lock=await navigator.wakeLock.request('screen')}catch{}}
+function start(){if(DEMO)return demo();if(!('geolocation' in navigator))return status('This browser can\'t share your location.',true);
+  status('Finding you…');S.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),onErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  $('go').textContent='■ Stop tracking';$('go').classList.add('on');wake()}
+function stop(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);clearInterval(S.demo);S.watch=null;S.demo=null;S.lock?.release?.();S.lock=null;
+  $('go').textContent='📍 Use my location';$('go').classList.remove('on')}
+$('go').addEventListener('click',()=>S.watch!=null||S.demo?(stop(),S.you=null,S.acc=null,render(),status('Stopped. Tap the map to measure from the tee.')):start());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(S.watch!=null||S.demo))wake()});
+
+/* test mode (#demo in the address): walks you from this hole's tee towards the green, no GPS used */
+const DEMO=location.hash==='#demo';
+function demo(){const c=course(),g=holeGeo(c,hole()),a=g.line[0],b=g.flag,k=Math.cos(c.lat*Math.PI/180);let i=0;
+  $('go').textContent='■ Stop demo';$('go').classList.add('on');
+  const tick=()=>{const t=Math.min(.92,i++/20),x=a[0]+(b[0]-a[0])*t+6,y=a[1]+(b[1]-a[1])*t;onFix(c.lat+y/110540,c.lon+x/(k*111320),6)};tick();S.demo=setInterval(tick,1500)}
+
+/* ---------- tap to measure ---------- */
+$('map').addEventListener('click',e=>{const svg=$('map'),m=svg.getScreenCTM();if(!m)return;const g=holeGeo(course(),hole());
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());S.tap=S.tap?null:unrot(g,[p.x,p.y]);render()});
+$('clear').addEventListener('click',()=>{S.tap=null;render()});
+
+/* ---------- course / hole pickers ---------- */
+$('course').addEventListener('change',e=>{S.course=e.target.value;S.hole=1;S.tap=null;fillHoles();save();if(S.youLL)S.you=toXY(course(),S.youLL);render()});
+$('hole').addEventListener('change',e=>{S.hole=+e.target.value;S.tap=null;save();render()});
+const step=d=>{const c=course(),i=c.holes.indexOf(hole()),h=c.holes[(i+d+c.holes.length)%c.holes.length];S.hole=h.n;S.tap=null;$('hole').value=String(h.n);save();render()};
+$('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
+
+/* ---------- clubs & help sheet ---------- */
+function showClubs(){$('clubList').innerHTML=S.clubs.map(c=>`<li>${esc(c.name)}: ${c.carry}${c.total?` / ${c.total}`:''}</li>`).join('')}
+$('more').addEventListener('click',()=>{showClubs();$('sheet').showModal()});
+$('shClose').addEventListener('click',()=>$('sheet').close());
+$('clubsSave').addEventListener('click',()=>{const t=$('clubsIn').value.trim(),m=t.match(/HUBCLUBS:(\[.*\])/s);let list=null;
+  try{list=JSON.parse(m?m[1]:t).map(([name,carry,total])=>({name:String(name).slice(0,24),carry:Math.round(+carry)||0,total:Math.round(+total)||0})).filter(c=>c.carry>0)}catch{}
+  if(!list||!list.length){$('clubsMsg').textContent='That doesn\'t look like clubs from the Hub. Use its "Copy my clubs for GPS" button.';return}
+  S.clubs=list;store.set('clubs',list);$('clubsIn').value='';$('clubsMsg').textContent=`Saved ${list.length} clubs.`;showClubs();render()});
+$('clubsDel').addEventListener('click',()=>{S.clubs=[];store.set('clubs',[]);$('clubsMsg').textContent='Clubs removed.';showClubs();render()});
+for(const id of['auto','awake']){$(id).checked=store.get(id,true);$(id).addEventListener('change',e=>store.set(id,e.target.checked))}
+
+fillCourses();fillHoles();render();
+new ResizeObserver(()=>render()).observe($('map'));
+if(DEMO)status('Demo mode: tap Use my location to walk down this hole.');
+/* offline: keep the page and course data on the phone */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
