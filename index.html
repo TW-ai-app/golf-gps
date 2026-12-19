@@ -36,10 +36,15 @@ header select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--l
 #yards .mid span{color:var(--accent);font-weight:600}
 #sub{grid-column:1/-1;font-size:14px;color:var(--dim);margin-top:4px;min-height:1.4em}
 #sub b{display:inline;font-size:14px;color:var(--ink)}
+#lay{grid-column:1/-1;margin:3px 0 0;font-size:14px;color:#8fe3ff}#lay:empty{display:none}#lay b{display:inline;font-size:15px;color:#fff}
+#wx{grid-column:1/-1;margin:3px 0 0;font-size:14px;color:var(--accent)}#wx:empty{display:none}#wx b{display:inline;font-size:16px;color:#fff}
 
 /* map */
 main{flex:1;position:relative}
-#map{position:absolute;inset:0;width:100%;height:100%;display:block;background:#3d7a37;touch-action:manipulation}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;background:#3d7a37;touch-action:none;cursor:crosshair}
+#zoom{position:absolute;right:8px;bottom:8px;display:grid;gap:6px}
+#zoom button{width:44px;height:44px;border-radius:10px;border:0;background:rgba(9,30,17,.55);font-size:22px;line-height:1}
+#map .hzl{font-weight:600;fill:#fff8d6}
 #map .yd{fill:#fff;font-weight:700;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:.25em;stroke-linejoin:round}
 #hz{margin:0;padding:6px 10px;list-style:none;display:flex;gap:6px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}
 #hz:empty{display:none}
@@ -53,7 +58,7 @@ main{flex:1;position:relative}
 footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center}
 #go{flex:1;min-height:52px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700;font-size:17px}
 #go.on{background:#1b5e35;border:1px solid var(--line)}
-#more{flex:none;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#174a2c}
+#more,#wxGo{flex:none;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#174a2c}
 #status{padding:4px 12px 6px;font-size:13px;color:var(--dim);background:var(--panel);min-height:1.6em}
 #status.warn{color:var(--warn)}
 
@@ -86,16 +91,20 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="mid"><span>Middle</span><b id="yM">–</b></div>
   <div><span>Back</span><b id="yB">–</b></div>
   <p id="sub"></p>
+  <p id="wx"></p>
+  <p id="lay"></p>
 </section>
 <ul id="hz" aria-label="Hazards ahead"></ul>
 <main>
   <svg id="map" role="img" aria-label="Hole map" preserveAspectRatio="xMidYMid meet"></svg>
   <button id="clear" type="button" hidden>Clear measure</button>
+  <div id="zoom"><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button><button id="zFit" type="button" aria-label="Show the whole view">⤢</button></div>
 </main>
-<div id="status" role="status">Tap the map to measure, or use your location.</div>
+<div id="status" role="status">Tap the map to measure, or tap Locate me.</div>
 <footer>
-  <button id="go" type="button">📍 Use my location</button>
-  <button id="more" type="button" aria-haspopup="dialog">Clubs &amp; help</button>
+  <button id="go" type="button">📍 Locate me</button>
+  <button id="wxGo" type="button">🌬 Weather</button>
+  <button id="more" type="button" aria-haspopup="dialog">Clubs</button>
 </footer>
 
 <dialog id="sheet" aria-labelledby="shT"><div class="sheet">
@@ -104,14 +113,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <label><input type="checkbox" id="auto" checked> Pick the hole for me from where I am</label>
   <label><input type="checkbox" id="awake" checked> Keep the screen on while tracking</label>
   <h3>My clubs</h3>
-  <p>In the Hub, open Golf, then <b>Copy my clubs for GPS</b> under My bag, and paste here. They stay on this phone.</p>
-  <label class="vh" for="clubsIn">Paste your clubs</label>
-  <textarea id="clubsIn" placeholder="Paste from the Hub"></textarea>
-  <div class="row"><button class="pri" id="clubsSave" type="button">Save clubs</button><button id="clubsDel" type="button">Remove clubs</button></div>
+  <p>Open Golf GPS from the Hub (Golf, Caddie, <b>📍 Open Golf GPS</b>) and your clubs, clock swings and learned yards come with it. They stay on this phone; open it from the Hub again after your yards change.</p>
+  <div class="row"><button id="clubsDel" type="button">Remove clubs</button></div>
   <p id="clubsMsg" role="status"></p>
   <ul id="clubList"></ul>
   <h3>How to use</h3>
-  <p>Tap <b>Use my location</b> and allow it. Your blue dot moves with you; the big numbers are yards to the front, middle and back of the green on your line. Tap anywhere on the map to measure there and on to the flag.</p>
+  <p>Tap <b>Locate me</b> and allow it. Your blue dot moves with you; the big numbers are yards to the front, middle and back of the green on your line. Tap anywhere on the map to measure there and on to the flag.</p>
+  <p><b>🌬 Weather</b> gets the Met Office UK model forecast for the course (via Open-Meteo; only the course's location is sent, never yours) and refreshes every 30 minutes while tracking. The yards then show what they <b>play like</b> with wind and temperature, the club to hit, and where to aim (yellow ring) for a crosswind.</p>
   <p>On iPhone add it to your Home Screen (Share, Add to Home Screen); on Android use the menu, Install app. It then opens full screen and works with no signal once loaded.</p>
   <p><small>Course maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Yardages are a guide.</small></p>
   <div class="row"><button class="pri" id="shClose" type="button">Done</button></div>
@@ -121,6 +129,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <script>
 {
 const $=id=>document.getElementById(id), YD=1.09361;
+/* course list order (the pickers follow this) */
+const COURSE_ORDER=['belleisle','seafield','troon-darley','troon-lochgreen','troon-fullarton','dalmilling','girvan','royal-troon'];
+COURSES.sort((a,b)=>(COURSE_ORDER.indexOf(a.id)+1||99)-(COURSE_ORDER.indexOf(b.id)+1||99));
+
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('gps.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('gps.'+k,JSON.stringify(v))}catch{}}};
 
@@ -145,29 +157,72 @@ function greenYards(g,you){const L=dist(g.flag,you);if(!L)return null;const u=[(
 const segDist=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,u=L?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L)):0;return Math.hypot(p[0]-a[0]-u*dx,p[1]-a[1]-u*dy)};
 function holeDist(c,h,p){const g=holeGeo(c,h),pts=[...g.line,g.flag];let d=dist(p,g.flag);for(let i=1;i<pts.length;i++)d=Math.min(d,segDist(p,pts[i-1],pts[i]));return d}
 function nearestHole(ll){let best=null;for(const c of COURSES){const p=toXY(c,ll);if(Math.hypot(p[0],p[1])>6000)continue;for(const h of c.holes){const d=holeDist(c,h,p);if(!best||d<best.d)best={c,h,d}}}return best}
-/* bunkers and water ahead of you on this hole: reach (front edge) and carry (back edge) on your line's direction, side from your line */
 const holeLineDist=(g,p)=>{const pts=[...g.line,g.flag];let d=dist(p,g.flag);for(let i=1;i<pts.length;i++)d=Math.min(d,segDist(p,pts[i-1],pts[i]));return d};
-function hazards(c,g,you,tee){const L=dist(g.flag,you);if(!L)return[];const u=[(g.flag[0]-you[0])/L,(g.flag[1]-you[1])/L],out=[];
-  for(const f of cmap(c)){if(f.k!=='b'&&f.k!=='w')continue;let lo=1e9,hi=-1e9,lat=0;
-    for(const p of f.pts){const w=[p[0]-you[0],p[1]-you[1]],along=w[0]*u[0]+w[1]*u[1];lo=Math.min(lo,along);hi=Math.max(hi,along)}
-    const m=centroid(f.pts),w=[m[0]-you[0],m[1]-you[1]];lat=u[0]*w[1]-u[1]*w[0];
-    /* only this hole's own hazards: near its centre line, ahead of you, beside your line */
-    if(hi<5||lo>L+15||Math.abs(lat)>40||holeLineDist(g,m)>45||(tee&&lo*YD<30))continue;
-    out.push({k:f.k,reach:Math.max(0,lo)*YD,carry:hi*YD,side:Math.abs(lat)<8?'centre':lat>0?'left':'right'})}
-  return out.sort((a,b)=>a.reach-b.reach).slice(0,4)}
+/* which hole each bunker / water belongs to: the hole whose path (tee → bends → green) its middle is nearest, within 90 m. Works on doglegs. */
+const OWN={};
+function owner(c,f){const m=OWN[c.id]||(OWN[c.id]=new Map());if(!m.has(f)){const p=centroid(f.pts);let best=null,bd=90;
+  for(const h of c.holes){const d=holeLineDist(holeGeo(c,h),p);if(d<bd){bd=d;best=h.n}}m.set(f,best)}return m.get(f)}
+/* this hole's bunkers and water ahead of you: reach = straight-line yards to the nearest edge, carry = to the far edge; side = left/right of your line to the green */
+function hazards(c,g,you,tee,n){const L=dist(g.flag,you);if(!L)return[];const u=[(g.flag[0]-you[0])/L,(g.flag[1]-you[1])/L],out=[];
+  for(const f of cmap(c)){if((f.k!=='b'&&f.k!=='w')||owner(c,f)!==n)continue;const P=f.pts;
+    let lo=1e9,hi=0;for(let i=0;i<P.length;i++){lo=Math.min(lo,segDist(you,P[i],P[(i+1)%P.length]));hi=Math.max(hi,dist(you,P[i]))}
+    const m=centroid(P),w=[m[0]-you[0],m[1]-you[1]],along=w[0]*u[0]+w[1]*u[1],lat=u[0]*w[1]-u[1]*w[0];
+    if(along<0||lo>L+30||(tee&&lo*YD<30))continue;/* behind you, well past the green, or right beside the tee */
+    out.push({k:f.k,f,reach:lo*YD,carry:hi*YD,side:Math.abs(lat)<8?'centre':lat>0?'left':'right'})}  return out.sort((a,b)=>a.reach-b.reach)}
 
 /* ---------- state ---------- */
-const S={course:store.get('course',COURSES[0].id),hole:store.get('hole',1),you:null,youLL:null,acc:null,tap:null,watch:null,lock:null,clubs:store.get('clubs',[])};
+const S={wx:store.get('wx',null),course:store.get('course',COURSES[0].id),hole:store.get('hole',1),you:null,youLL:null,acc:null,tap:null,watch:null,lock:null,clubs:store.get('clubs',[])};
 const course=()=>COURSES.find(c=>c.id===S.course)||COURSES[0];
 const hole=()=>{const c=course();return c.holes.find(h=>h.n===S.hole)||c.holes[0]};
 function save(){store.set('course',S.course);store.set('hole',S.hole)}
 function fillCourses(){$('course').innerHTML=COURSES.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');$('course').value=course().id}
 function fillHoles(){const c=course();$('hole').innerHTML=c.holes.map(h=>`<option value="${h.n}">Hole ${h.n} · par ${h.par}${h.est?'?':''}</option>`).join('');$('hole').value=String(hole().n)}
-function setHole(c,h){S.course=c.id;S.hole=h.n;S.tap=null;if($('course').value!==c.id){$('course').value=c.id;fillHoles()}$('hole').value=String(h.n);save();render()}
+function setHole(c,h){S.course=c.id;S.hole=h.n;S.tap=null;S.zv=null;if($('course').value!==c.id){$('course').value=c.id;fillHoles()}$('hole').value=String(h.n);save();render()}
 
-/* ---------- club suggestion from the clubs copied out of the Hub ---------- */
-function clubFor(y){const cs=S.clubs.filter(c=>c.carry>0).sort((a,b)=>a.carry-b.carry);if(!cs.length||!y)return null;
-  return cs.find(c=>c.carry>=y-3)||cs[cs.length-1]}
+/* ---------- club pick (clubs and clock swings from the Hub link): the first that carries the plays-like yards, 2 yds leeway; no driver off the tee ---------- */
+function clubFor(y,offTee){const cs=S.clubs.filter(c=>c.carry>0&&!(offTee&&/driver/i.test(c.name))).sort((a,b)=>a.carry-b.carry);if(!cs.length||!y)return null;
+  return cs.find(c=>c.carry>=y-2)||cs[cs.length-1]}
+
+/* ---------- suggested shot: when the green is out of reach, the club that gets you furthest down the fairway (light green; all dark green counts as rough or trees),
+   landing and finishing at least ~10 yds clear of sand and water, and leaving at least a full shot with your shortest club ---------- */
+const inPoly=(p,P)=>{let a=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const s=P[i],t=P[j];if((s[1]>p[1])!==(t[1]>p[1])&&p[0]<(t[0]-s[0])*(p[1]-s[1])/(t[1]-s[1])+s[0])a=!a}return a};
+const polyGap=(p,P)=>{if(inPoly(p,P))return 0;let d=1e9;for(let i=0;i<P.length;i++)d=Math.min(d,segDist(p,P[i],P[(i+1)%P.length]));return d};
+function layup(c,g,from,tee,target){
+  const full=S.clubs.filter(k=>k.carry>0&&!/→|\(/.test(k.name)&&(tee||!/driver/i.test(k.name)));if(!full.length||!target)return null;
+  if(target<=Math.max(...full.map(k=>k.carry))+3)return null;/* you can reach: no lay-up */
+  const shapes=cmap(c),fw=shapes.filter(f=>f.k==='f'),cut=shapes.filter(f=>f.k==='r'),hz=shapes.filter(f=>f.k==='b'||f.k==='w');
+  /* holes with no fairway on the map (e.g. Royal Troon, Dalmilling): aim down the middle of the hole's path instead */
+  const noFw=!fw.some(f=>f.pts.some(p=>holeLineDist(g,p)<40)),maxTot=Math.max(...full.map(k=>k.total||k.carry));
+  /* the hole's path from the point nearest you to the green, every 3 m */
+  const pts=[...g.line,g.flag];let path=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(dist(a,b)/3));for(let j=0;j<n;j++)path.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}path.push(g.flag);
+  let k0=0,bd=1e9;path.forEach((p,i)=>{const d=dist(p,from);if(d<bd){bd=d;k0=i}});path=path.slice(k0);
+  const minLeave=Math.min(...full.map(k=>k.carry))-5;let best=null;
+  for(const clear of[9,4]){if(best)break;/* first ~10 yds clear of sand and water; if nothing fits, ~4 yds */
+  for(const club of full){const tot=(club.total||club.carry)/YD,car=club.carry/YD,i=path.findIndex(p=>dist(p,from)>=tot);if(i<0)continue;
+    const base=path[i],nx=path[Math.min(i+1,path.length-1)],pv=path[Math.max(i-1,0)],dl=dist(nx,pv)||1,perp=[-(nx[1]-pv[1])/dl,(nx[0]-pv[0])/dl];
+    for(const off of[0,-6,6,-12,12,-18,18]){const P=[base[0]+perp[0]*off,base[1]+perp[1]*off];/* try the middle, then either side */
+      if(noFw?Math.abs(off)>12:(!fw.some(f=>inPoly(P,f.pts))||cut.some(f=>inPoly(P,f.pts))))continue;
+      const D=dist(from,P),C=[from[0]+(P[0]-from[0])*car/D,from[1]+(P[1]-from[1])*car/D];/* C = where it lands, P = where it finishes */
+      if(hz.some(f=>polyGap(P,f.pts)<clear||polyGap(C,f.pts)<clear))continue;
+      const leave=dist(P,g.flag)*YD;if(leave<minLeave||(club.total||club.carry)<maxTot*0.6)continue;/* no silly short lay-ups */
+      const score=leave+Math.abs(off)*0.5;if(!best||score<best.score)best={club,P,leave,score,noFw};break}}}
+  return best||'none'}/* 'none': out of reach but no clear spot found */
+
+/* ---------- weather (Met Office UK model via Open-Meteo, free, no key; only the course's lat/lon is sent) ---------- */
+async function getWeather(quiet){const c=course();if(S.wxBusy)return;S.wxBusy=1;if(!quiet)status('Getting the Met Office forecast…');
+  /* Met Office UK model first; if the service is busy, try again, then fall back to Open-Meteo's standard blend */
+  const base=`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=mph`;
+  try{let k=null;for(const m of['&models=ukmo_seamless','&models=ukmo_seamless','']){try{const r=await fetch(base+m);if(r.ok){const j=await r.json();if(j&&j.current&&j.current.wind_speed_10m!=null){k=j.current;break}}}catch{}await new Promise(z=>setTimeout(z,800))}
+    if(!k)throw 0;
+    S.wx={t:Date.now(),lat:c.lat,lon:c.lon,temp:+k.temperature_2m,spd:+k.wind_speed_10m,dir:+k.wind_direction_10m,gust:+k.wind_gusts_10m};store.set('wx',S.wx);
+    if(!quiet)status('Weather updated. The yards now show what they play like.');render()}
+  catch{if(!quiet)status('Couldn\'t get the weather. Check you have signal, then try again.',true)}S.wxBusy=0}
+/* plays-like, same maths as the Hub's Caddie: headwind +1%/mph, tailwind −0.5%/mph, ±0.2%/°C from 20 °C, crosswind drift 0.8 yd per mph per 150 yds (aim into it).
+   Wind direction is where it blows FROM; hitting direction is you → middle of the green. */
+function plays(from,g,mid){const w=S.wx;if(!w||!mid||Date.now()-w.t>6*36e5)return null;if(Math.hypot(...toXY(course(),[w.lat,w.lon]))>15000)return null;
+  const b=Math.atan2(g.flag[0]-from[0],g.flag[1]-from[1])*180/Math.PI,rel=(w.dir-b)*Math.PI/180,head=w.spd*Math.cos(rel),cross=w.spd*Math.sin(rel);
+  const wind=mid*(head>0?head*0.01:head*0.005),temp=mid*(20-w.temp)*0.002,aim=Math.round(0.8*Math.abs(cross)*mid/150)*(cross>0?1:-1);
+  return{yds:Math.round(mid+wind+temp),wind:Math.round(wind),temp:Math.round(temp),aim,head,age:(Date.now()-w.t)/6e4}}
 
 /* ---------- draw ---------- */
 const FILL={f:'url(#fw)',w:'#4b8fc6',t:'#79bd5e',b:'#ecdfb4',g:'#93d46c'},EDGE={f:'none',w:'#3a77a8',t:'#5f9f48',b:'#cdb981',g:'#5f9f48'},ORDER='fwtbg';
@@ -180,16 +235,46 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   x0-=35;x1+=35;y0-=45;y1+=35;
   const vw=svg.clientWidth||360,vh=svg.clientHeight||500,asp=vw/vh;let W=x1-x0,H=y1-y0;
   if(W/H<asp){const m=(x0+x1)/2;W=H*asp;x0=m-W/2}else{const m=(y0+y1)/2;H=W/asp;y0=m-H/2}
+  /* your zoom / pan (S.zv) on top of that view; text and marks keep the same size on screen */
+  S.base={x0,y0,W,H};const vx0=x0,vy0=y0,vW=W,vH=H;if(S.zv)[x0,y0,W,H]=view();
   const s=W/vw*1.6,pt=p=>{const q=R(p);return q[0].toFixed(1)+','+q[1].toFixed(1)};
-  const inView=f=>f.pts.some(p=>{const q=R(p);return q[0]>x0-80&&q[0]<x0+W+80&&q[1]>y0-80&&q[1]<y0+H+80});
+  const inView=f=>f.pts.some(p=>{const q=R(p);return q[0]>vx0-120&&q[0]<vx0+vW+120&&q[1]>vy0-120&&q[1]<vy0+vH+120});
   const shapes=[...ORDER].map(k=>cmap(c).filter(f=>f.k===k&&inView(f)).map(f=>`<polygon points="${f.pts.map(pt).join(' ')}" fill="${FILL[k]}" stroke="${EDGE[k]}" stroke-width="${(0.8*s).toFixed(2)}"/>`).join('')).join('');
   const F=R(g.flag),T=R(g.line[0]);
-  const from=you||g.line[0],gy=greenYards(g,from);let over='';
+  const from=you||g.line[0],gy=greenYards(g,from),hz=hazards(c,g,from,!you,h.n),pl=plays(from,g,gy&&gy.mid),atTee=!you||dist(you,g.line[0])<30,lyR=gy&&h.par>3?layup(c,g,from,atTee,pl?pl.yds:gy.mid):null,ly=lyR&&lyR!=='none'?lyR:null;let over='';
+  /* reach–carry yards beside each of this hole's bunkers / water, on the side away from the hole's centre line */
+  const axis=(T[0]+F[0])/2;
+  /* labels that would overlap one already placed move up or down a line; with no room at all they are left off (the strip above still lists them) */
+  const placed=[],lh=12*s,hit=(a,b)=>a.x0<b.x1&&b.x0<a.x1&&Math.abs(a.y-b.y)<lh;
+  if(you&&gy&&gy.tf!=null)for(const t of[gy.tf,gy.tb]){const q=R([you[0]+gy.u[0]*t,you[1]+gy.u[1]*t]);placed.push({x0:q[0]-50*s,x1:q[0]+5*s,y:q[1]})}/* room for the F / B labels */
+  if(you&&pl&&gy&&!S.tap&&Math.abs(pl.aim)>=2){const A=R([g.flag[0]+gy.u[1]*pl.aim/YD,g.flag[1]-gy.u[0]*pl.aim/YD]);placed.push(pl.aim>0?{x0:A[0]-8*s,x1:A[0]+62*s,y:A[1]}:{x0:A[0]-62*s,x1:A[0]+8*s,y:A[1]})}/* and the aim label */
+  if(ly&&!S.tap){const O=R(from),Q=R(ly.P);placed.push({x0:Q[0]-80*s,x1:Q[0]+8*s,y:Q[1]},{x0:(O[0]+Q[0])/2,x1:(O[0]+Q[0])/2+45*s,y:(O[1]+Q[1])/2-5*s},{x0:(Q[0]+F[0])/2,x1:(Q[0]+F[0])/2+45*s,y:(Q[1]+F[1])/2-5*s})}/* and the suggested-shot label */
+  /* each bunker / water: two thin lines across its front and back edge, running out to the side away from this hole (they may cross the next hole), with the yards at the end */
+  const path=[...g.line,g.flag].map(R),pathX=y=>{for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];if((y-a[1])*(y-b[1])<=0&&a[1]!==b[1])return a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])}return axis};
+  for(const z of hz){const q=z.f.pts.map(R),bx0=Math.min(...q.map(p=>p[0])),bx1=Math.max(...q.map(p=>p[0])),cy=(Math.min(...q.map(p=>p[1]))+Math.max(...q.map(p=>p[1])))/2,right=(bx0+bx1)/2>=pathX(cy);
+    let nf=z.f.pts[0],nb=nf;for(const p of z.f.pts){if(dist(from,p)<dist(from,nf))nf=p;if(dist(from,p)>dist(from,nb))nb=p}
+    const yf0=R(nf)[1],yb0=R(nb)[1],edge=right?bx1:bx0,sg=right?1:-1,ft=String(Math.round(z.reach)),bt=String(Math.round(z.carry)),w=3*6.6*s;
+    let yf=yf0,yb=yb0;if(Math.abs(yf-yb)<lh){const m=(yf+yb)/2,o=yf>=yb?1:-1;yf=m+o*lh/2;yb=m-o*lh/2}/* keep the two numbers a line apart */
+    let col=null;for(const off of[14,46,78]){const xc=edge+sg*off*s,box=y=>({x0:right?xc:xc-w-4*s,x1:right?xc+w+4*s:xc,y});if(!placed.some(b=>hit(box(yf),b)||hit(box(yb),b))){col=xc;placed.push(box(yf),box(yb));break}}
+    if(col==null)continue;
+    over+=`<g class="hzg" stroke="rgba(255,255,255,.85)" stroke-width="${s}"><line x1="${edge.toFixed(1)}" y1="${yf0.toFixed(1)}" x2="${col.toFixed(1)}" y2="${yf.toFixed(1)}"/><line x1="${edge.toFixed(1)}" y1="${yb0.toFixed(1)}" x2="${col.toFixed(1)}" y2="${yb.toFixed(1)}"/></g>
+      <text x="${(col+sg*3*s).toFixed(1)}" y="${yf.toFixed(1)}" dy="${4*s}" text-anchor="${right?'start':'end'}" font-size="${11*s}" class="yd hzl">${ft}</text>
+      <text x="${(col+sg*3*s).toFixed(1)}" y="${yb.toFixed(1)}" dy="${4*s}" text-anchor="${right?'start':'end'}" font-size="${11*s}" class="yd hzl">${bt}</text>`}
   if(you){const Y=R(you);
     if(S.acc)over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${Math.min(S.acc,60).toFixed(1)}" fill="rgba(59,140,255,.18)" stroke="rgba(59,140,255,.5)" stroke-width="${s*.8}"/>`;
-    if(!S.tap)over+=`<line x1="${Y[0].toFixed(1)}" y1="${Y[1].toFixed(1)}" x2="${F[0].toFixed(1)}" y2="${F[1].toFixed(1)}" stroke="#fff" stroke-width="${1.6*s}" stroke-dasharray="${4*s} ${4*s}"/>`;
+    if(!S.tap&&!ly)over+=`<line x1="${Y[0].toFixed(1)}" y1="${Y[1].toFixed(1)}" x2="${F[0].toFixed(1)}" y2="${F[1].toFixed(1)}" stroke="#fff" stroke-width="${1.6*s}" stroke-dasharray="${4*s} ${4*s}"/>`;
     if(gy&&gy.tf!=null)for(const[t,v,lab]of[[gy.tf,gy.front,'F'],[gy.tb,gy.back,'B']]){const q=R([you[0]+gy.u[0]*t,you[1]+gy.u[1]*t]);
       over+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${3*s}" fill="#fff" stroke="#123" stroke-width="${.8*s}"/><text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" dx="${-7*s}" dy="${4*s}" text-anchor="end" font-size="${11*s}" class="yd">${lab} ${Math.round(v)}</text>`}}
+  if(you&&pl&&gy&&!S.tap&&Math.abs(pl.aim)>=2){const A=R([g.flag[0]+gy.u[1]*pl.aim/YD,g.flag[1]-gy.u[0]*pl.aim/YD]),side=pl.aim>0;
+    over+=`<circle cx="${A[0].toFixed(1)}" cy="${A[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/><circle cx="${A[0].toFixed(1)}" cy="${A[1].toFixed(1)}" r="${1.6*s}" fill="#ffd84a"/>
+      <text x="${A[0].toFixed(1)}" y="${A[1].toFixed(1)}" dx="${(side?10:-10)*s}" dy="${4*s}" text-anchor="${side?'start':'end'}" font-size="${12*s}" class="yd" style="fill:#ffd84a">Aim ${Math.abs(pl.aim)} ${side?'R':'L'}</text>`}
+  /* suggested shot, drawn like tap-to-measure: you → target → flag, yards on each leg, club by the ring */
+  if(ly&&!S.tap){const O=R(from),Q=R(ly.P),to=Math.round(dist(from,ly.P)*YD),left=Math.round(ly.leave);
+    over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${Q[0].toFixed(1)},${Q[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="#8fe3ff" stroke-width="${2.2*s}" stroke-linejoin="round"/>
+      <circle cx="${Q[0].toFixed(1)}" cy="${Q[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#8fe3ff" stroke-width="${2.2*s}"/>
+      <text x="${((O[0]+Q[0])/2).toFixed(1)}" y="${((O[1]+Q[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${to}</text>
+      <text x="${((Q[0]+F[0])/2).toFixed(1)}" y="${((Q[1]+F[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${left}</text>
+      <text x="${Q[0].toFixed(1)}" y="${Q[1].toFixed(1)}" dx="${-10*s}" dy="${4*s}" text-anchor="end" font-size="${12*s}" class="yd" style="fill:#8fe3ff">${esc(ly.club.name)}</text>`}
   if(S.tap){const P=R(S.tap),O=R(from),a=Math.round(dist(from,S.tap)*YD),b=Math.round(dist(S.tap,g.flag)*YD);
     over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="var(--accent,#ffd84a)" stroke-width="${2.2*s}" stroke-linejoin="round"/>
       <circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/>
@@ -205,15 +290,19 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   svg.setAttribute('aria-label',`Map of hole ${h.n}, green at the top.${you?' Your position is the blue dot.':''}`);
   /* yards */
   const r=v=>v==null?'–':Math.round(v);$('yF').textContent=r(gy&&gy.front);$('yM').textContent=r(gy&&gy.mid);$('yB').textContent=r(gy&&gy.back);
-  const tee=!you,cl=clubFor(gy&&gy.mid);
-  $('sub').innerHTML=`${tee?'From the tee':'From you'} · Hole ${h.n}, par ${h.par}${h.est?'?':''}${S.acc&&you?` · ±${Math.round(S.acc*YD)} yds`:''}${cl&&!tee?` · <b>${esc(cl.name)}</b> (${cl.carry})`:''}`;
+  const tee=!you,cl=clubFor(pl?pl.yds:gy&&gy.mid,you&&dist(you,g.line[0])>30);
+  $('sub').innerHTML=`${tee?'From the tee':'From you'} · Hole ${h.n}, par ${h.par}${h.est?'?':''}${S.acc&&you?` · ±${Math.round(S.acc*YD)} yds`:''}${cl&&!ly&&(!tee||h.par===3)?` · <b>${esc(cl.name)}</b> (${cl.carry})`:''}`;
+  const bits=pl?[pl.head>0.5&&pl.wind?`into wind +${pl.wind}`:pl.head<-0.5&&pl.wind?`wind helping ${pl.wind}`:'',Math.abs(pl.temp)>=1?(pl.temp>0?`cold +${pl.temp}`:`warm ${pl.temp}`):'',Math.abs(pl.aim)>=2?`aim ${Math.abs(pl.aim)} ${pl.aim>0?'R':'L'}`:'',pl.age>45?`weather ${Math.round(pl.age/60*10)/10}h old`:''].filter(Boolean):[];
+  const lc=ly&&clubFor(ly.leave,true);
+  $('lay').innerHTML=ly?`Suggested: <b>${esc(ly.club.name)}</b> (${ly.club.total||ly.club.carry})${ly.noFw?' down the middle':' to the fairway'} → leaves <b>${Math.round(ly.leave)}</b>${lc?` (${esc(lc.name)})`:''}`:lyR==='none'?'No lay-up spot clear of sand on the map here: pick your own target.':'';
+  $('wx').innerHTML=pl?`Plays like <b>${pl.yds}</b>${bits.length?' · '+bits.join(' · '):''}`:'';
   /* hazards */
-  $('hz').innerHTML=hazards(c,g,from,tee).map(z=>`<li class="${z.k}">${z.k==='w'?'Water':'Bunker'} ${z.side==='centre'?'middle':z.side[0].toUpperCase()} <b>${Math.round(z.reach)}</b>–<b>${Math.round(z.carry)}</b></li>`).join('');
+  $('hz').innerHTML=hz.slice(0,4).map(z=>`<li class="${z.k}">${z.k==='w'?'Water':'Bunker'} ${z.side==='centre'?'middle':z.side[0].toUpperCase()} <b>${Math.round(z.reach)}</b>–<b>${Math.round(z.carry)}</b></li>`).join('');
   $('clear').hidden=!S.tap}
 
 /* ---------- live location ---------- */
 function status(t,warn){$('status').textContent=t;$('status').classList.toggle('warn',!!warn)}
-function onFix(lat,lon,acc){S.youLL=[lat,lon];S.acc=acc;const c=course();
+function onFix(lat,lon,acc){S.youLL=[lat,lon];S.acc=acc;const c=course();if(S.wx&&Date.now()-S.wx.t>18e5&&navigator.onLine)getWeather(1);
   if($('auto').checked){const n=nearestHole([lat,lon]),here=holeDist(c,hole(),toXY(c,[lat,lon]));
     if(n&&n.d<300&&(n.c!==c||n.h.n!==S.hole)&&here>60&&n.d<here-25){setHole(n.c,n.h);status(`On ${n.c.name}, hole ${n.h.n}.`)}}
   S.you=toXY(course(),[lat,lon]);
@@ -227,7 +316,7 @@ function start(){if(DEMO)return demo();if(!('geolocation' in navigator))return s
   status('Finding you…');S.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),onErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
   $('go').textContent='■ Stop tracking';$('go').classList.add('on');wake()}
 function stop(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);clearInterval(S.demo);S.watch=null;S.demo=null;S.lock?.release?.();S.lock=null;
-  $('go').textContent='📍 Use my location';$('go').classList.remove('on')}
+  $('go').textContent='📍 Locate me';$('go').classList.remove('on')}
 $('go').addEventListener('click',()=>S.watch!=null||S.demo?(stop(),S.you=null,S.acc=null,render(),status('Stopped. Tap the map to measure from the tee.')):start());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(S.watch!=null||S.demo))wake()});
 
@@ -238,30 +327,59 @@ function demo(){const c=course(),g=holeGeo(c,hole()),a=g.line[0],b=g.flag,k=Math
   const tick=()=>{const t=Math.min(.92,i++/20),x=a[0]+(b[0]-a[0])*t+6,y=a[1]+(b[1]-a[1])*t;onFix(c.lat+y/110540,c.lon+x/(k*111320),6)};tick();S.demo=setInterval(tick,1500)}
 
 /* ---------- tap to measure ---------- */
-$('map').addEventListener('click',e=>{const svg=$('map'),m=svg.getScreenCTM();if(!m)return;const g=holeGeo(course(),hole());
+/* ---------- zoom: pinch and drag on a phone; wheel, drag and the + / − / ⤢ buttons on a PC ---------- */
+const view=()=>{const b=S.base,z=S.zv||{k:1,cx:0,cy:0},W=b.W/z.k,H=b.H/z.k,cx=b.x0+b.W/2+z.cx,cy=b.y0+b.H/2+z.cy;return[cx-W/2,cy-H/2,W,H]};
+const setView=()=>$('map').setAttribute('viewBox',view().map(n=>n.toFixed(1)).join(' '));
+function clampPan(){const z=S.zv,b=S.base;if(!z)return;const lx=b.W/2*(1-1/z.k)+80,ly=b.H/2*(1-1/z.k)+80;z.cx=Math.max(-lx,Math.min(lx,z.cx));z.cy=Math.max(-ly,Math.min(ly,z.cy))}
+function zoomAt(f,mx,my){/* f: zoom factor; [mx,my]: the map point that stays under your finger / mouse */
+  const z=S.zv||(S.zv={k:1,cx:0,cy:0}),b=S.base,k=Math.min(8,Math.max(1,z.k*f)),r=z.k/k,ox=b.x0+b.W/2,oy=b.y0+b.H/2;
+  z.cx=mx+(ox+z.cx-mx)*r-ox;z.cy=my+(oy+z.cy-my)*r-oy;z.k=k;if(k===1){z.cx=0;z.cy=0}clampPan()}
+const toMap=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform($('map').getScreenCTM().inverse());return[p.x,p.y]};
+const unit=()=>view()[2]/($('map').clientWidth||360);
+let settle=null,moved=0,pinch0=null;const ptr=new Map(),later=()=>{clearTimeout(settle);settle=setTimeout(render,120)};/* redraw labels at the new size once you stop */
+const pinchInfo=()=>{const[a,b]=[...ptr.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2}};
+$('map').addEventListener('pointerdown',e=>{try{$('map').setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0;if(ptr.size===2)pinch0=pinchInfo()});
+$('map').addEventListener('pointermove',e=>{const old=ptr.get(e.pointerId);if(!old)return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptr.size===2&&pinch0){const p=pinchInfo();zoomAt(p.d/pinch0.d,...toMap(p.mx,p.my));const u=unit();S.zv.cx-=(p.mx-pinch0.mx)*u;S.zv.cy-=(p.my-pinch0.my)*u;clampPan();pinch0=p;moved=99;setView()}
+  else if(ptr.size===1){const dx=e.clientX-old[0],dy=e.clientY-old[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>8&&S.zv&&S.zv.k>1){const u=unit();S.zv.cx-=dx*u;S.zv.cy-=dy*u;clampPan();setView()}}});
+const lift=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch0=null;if(moved>8)later()};
+$('map').addEventListener('pointerup',lift);$('map').addEventListener('pointercancel',lift);
+$('map').addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),...toMap(e.clientX,e.clientY));setView();later()},{passive:false});
+const mid=()=>{const v=view();return[v[0]+v[2]/2,v[1]+v[3]/2]};
+$('zIn').addEventListener('click',()=>{zoomAt(1.6,...mid());render()});
+$('zOut').addEventListener('click',()=>{zoomAt(1/1.6,...mid());render()});
+$('zFit').addEventListener('click',()=>{S.zv=null;render()});
+
+$('map').addEventListener('click',e=>{if(moved>8)return;/* that was a drag or pinch, not a tap */const svg=$('map'),m=svg.getScreenCTM();if(!m)return;const g=holeGeo(course(),hole());
   const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());S.tap=S.tap?null:unrot(g,[p.x,p.y]);render()});
 $('clear').addEventListener('click',()=>{S.tap=null;render()});
 
 /* ---------- course / hole pickers ---------- */
-$('course').addEventListener('change',e=>{S.course=e.target.value;S.hole=1;S.tap=null;fillHoles();save();if(S.youLL)S.you=toXY(course(),S.youLL);render()});
-$('hole').addEventListener('change',e=>{S.hole=+e.target.value;S.tap=null;save();render()});
-const step=d=>{const c=course(),i=c.holes.indexOf(hole()),h=c.holes[(i+d+c.holes.length)%c.holes.length];S.hole=h.n;S.tap=null;$('hole').value=String(h.n);save();render()};
+$('course').addEventListener('change',e=>{S.course=e.target.value;S.hole=1;S.tap=null;S.zv=null;fillHoles();save();if(S.youLL)S.you=toXY(course(),S.youLL);render()});
+$('hole').addEventListener('change',e=>{S.hole=+e.target.value;S.tap=null;S.zv=null;save();render()});
+const step=d=>{const c=course(),i=c.holes.indexOf(hole()),h=c.holes[(i+d+c.holes.length)%c.holes.length];S.hole=h.n;S.tap=null;S.zv=null;$('hole').value=String(h.n);save();render()};
 $('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
 
 /* ---------- clubs & help sheet ---------- */
 function showClubs(){$('clubList').innerHTML=S.clubs.map(c=>`<li>${esc(c.name)}: ${c.carry}${c.total?` / ${c.total}`:''}</li>`).join('')}
+$('wxGo').addEventListener('click',()=>getWeather());
 $('more').addEventListener('click',()=>{showClubs();$('sheet').showModal()});
 $('shClose').addEventListener('click',()=>$('sheet').close());
-$('clubsSave').addEventListener('click',()=>{const t=$('clubsIn').value.trim(),m=t.match(/HUBCLUBS:(\[.*\])/s);let list=null;
-  try{list=JSON.parse(m?m[1]:t).map(([name,carry,total])=>({name:String(name).slice(0,24),carry:Math.round(+carry)||0,total:Math.round(+total)||0})).filter(c=>c.carry>0)}catch{}
-  if(!list||!list.length){$('clubsMsg').textContent='That doesn\'t look like clubs from the Hub. Use its "Copy my clubs for GPS" button.';return}
-  S.clubs=list;store.set('clubs',list);$('clubsIn').value='';$('clubsMsg').textContent=`Saved ${list.length} clubs.`;showClubs();render()});
 $('clubsDel').addEventListener('click',()=>{S.clubs=[];store.set('clubs',[]);$('clubsMsg').textContent='Clubs removed.';showClubs();render()});
 for(const id of['auto','awake']){$(id).checked=store.get(id,true);$(id).addEventListener('change',e=>store.set(id,e.target.checked))}
 
+/* opened from the Hub: #hub=<json> carries {course, hole, clubs:[[name,carry,total,[[shot,carry,total],...]],...]}.
+   The part after # never reaches the web server. Clock swings become their own entries ("7 iron 12 → 9"). Then the # is cleared. */
+if(location.hash.startsWith('#hub=')){try{const d=JSON.parse(decodeURIComponent(location.hash.slice(5))),list=[];
+  for(const[n,ca,to,sh]of d.clubs||[]){const name=String(n).slice(0,24);if(+ca>0)list.push({name,carry:Math.round(+ca),total:Math.round(+to)||0});
+    for(const[sn,sc,st]of sh||[])if(+sc>0)list.push({name:(name+' '+String(sn)).slice(0,40),carry:Math.round(+sc),total:Math.round(+st)||0})}
+  if(list.length){S.clubs=list;store.set('clubs',list)}
+  if(COURSES.some(c=>c.id===d.course)){S.course=d.course;S.hole=+d.hole||1;save()}
+  status(`Opened from the Hub with ${list.length} clubs and shots.`)}catch{status('Couldn\'t read the clubs in that link.',true)}
+  history.replaceState(null,'',location.pathname+location.search)}
 fillCourses();fillHoles();render();
 new ResizeObserver(()=>render()).observe($('map'));
-if(DEMO)status('Demo mode: tap Use my location to walk down this hole.');
+if(DEMO)status('Demo mode: tap Locate me to walk down this hole.');
 /* offline: keep the page and course data on the phone */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

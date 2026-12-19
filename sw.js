@@ -1,6 +1,6 @@
 /* Offline support: keeps the page and course data on the phone so it works with no signal on the course.
    Bump VERSION whenever any file changes, so phones pick up the new copy. */
-const VERSION = 'golf-gps-v1';
+const VERSION = 'golf-gps-v8';
 const FILES = ['./', 'index.html', 'courses.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
