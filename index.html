@@ -41,11 +41,11 @@ header select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--l
 
 /* map */
 main{flex:1;position:relative}
-#map{position:absolute;inset:0;width:100%;height:100%;display:block;background:#3d7a37;touch-action:none;cursor:crosshair}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;background:#2d5a2a;touch-action:none;cursor:crosshair}
 #zoom{position:absolute;right:8px;bottom:8px;display:grid;gap:6px}
 #zoom button{width:44px;height:44px;border-radius:10px;border:0;background:rgba(9,30,17,.55);font-size:22px;line-height:1}
-#map .hzl{font-weight:600;fill:#fff8d6}
-#map .yd{fill:#fff;font-weight:700;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:.25em;stroke-linejoin:round}
+#map .hzl{font-weight:700}
+#map .yd{fill:#2b2a22;font-weight:700;paint-order:stroke;stroke:#f3ecd2;stroke-width:.25em;stroke-linejoin:round}
 #hz{margin:0;padding:6px 10px;list-style:none;display:flex;gap:6px;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:none}
 #hz:empty{display:none}
 #hz li{flex:none;background:#174a2c;border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
@@ -125,7 +125,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="row"><button class="pri" id="shClose" type="button">Done</button></div>
 </div></dialog>
 
-<script src="courses.js"></script>
+<script src="courses.js"></script><script src="trees.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id), YD=1.09361;
@@ -225,7 +225,24 @@ function plays(from,g,mid){const w=S.wx;if(!w||!mid||Date.now()-w.t>6*36e5)retur
   return{yds:Math.round(mid+wind+temp),wind:Math.round(wind),temp:Math.round(temp),aim,head,age:(Date.now()-w.t)/6e4}}
 
 /* ---------- draw ---------- */
-const FILL={f:'url(#fw)',w:'#4b8fc6',t:'#79bd5e',b:'#ecdfb4',g:'#93d46c'},EDGE={f:'none',w:'#3a77a8',t:'#5f9f48',b:'#cdb981',g:'#5f9f48'},ORDER='fwtbg';
+/* yardage-book look: dark green rough, light fairway and greens with a thin dark edge, speckled sand, water with a wave line */
+const FILL={f:'#a9c98a',w:'url(#wave)',t:'#b7d699',b:'url(#sand)',g:'#c7e3a0'},EDGE={f:'#1f3a1c',w:'#3b6a85',t:'#1f3a1c',b:'#8a7646',g:'#1f3a1c'},ORDER='fwtbg',ROUGH='#2d5a2a';
+/* ---------- trees: woods, tree rows and single trees from OpenStreetMap (trees.js) as little pines; scrub / gorse as bushes.
+   Spots sit on a fixed grid in metres (with a fixed jitter), so they don't move when you zoom; none on a fairway, green, tee, sand or water ---------- */
+const TREES={};
+function trees(c){const id=c.map||c.id;if(TREES[id])return TREES[id];
+  const T=(typeof COURSE_TREES!=='undefined'&&COURSE_TREES[id])||{},poly=a=>{const p=[];for(let i=0;i<a.length;i+=2)p.push([a[i],a[i+1]]);return p};
+  const play=cmap(c).filter(f=>'fgtbw'.includes(f.k)).map(f=>{const xs=f.pts.map(p=>p[0]),ys=f.pts.map(p=>p[1]);return{pts:f.pts,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}});
+  const clear=p=>!play.some(f=>p[0]>f.x0-3&&p[0]<f.x1+3&&p[1]>f.y0-3&&p[1]<f.y1+3&&polyGap(p,f.pts)<3);
+  const rnd=(i,j,k)=>{const v=Math.sin(i*127.1+j*311.7+k*74.7)*43758.5453;return v-Math.floor(v)};
+  const fill=(P,step)=>{const out=[],xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+    for(let i=Math.floor(Math.min(...xs)/step);i<=Math.ceil(Math.max(...xs)/step);i++)for(let j=Math.floor(Math.min(...ys)/step);j<=Math.ceil(Math.max(...ys)/step);j++){
+      const p=[(i+.15+.7*rnd(i,j,1))*step,(j+.15+.7*rnd(i,j,2))*step];if(inPoly(p,P)&&clear(p))out.push(p)}return out};
+  const wood=(T.wood||[]).map(poly),scrub=(T.scrub||[]).map(poly),pines=[],bushes=[];
+  wood.forEach(P=>pines.push(...fill(P,11)));scrub.forEach(P=>bushes.push(...fill(P,8)));
+  for(const a of T.row||[]){const L=poly(a);for(let i=1;i<L.length;i++){const A=L[i-1],B=L[i],n=Math.max(1,Math.round(dist(A,B)/9));for(let k=0;k<n;k++){const p=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(clear(p))pines.push(p)}}}
+  const t=T.tree||[];for(let i=0;i<t.length;i+=2)if(clear([t[i],t[i+1]]))pines.push([t[i],t[i+1]]);
+  return TREES[id]={wood,scrub,pines,bushes}}
 function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('map');
   /* is your dot on this hole? */
   const onHole=S.you&&holeDist(c,h,S.you)<500,you=onHole?S.you:null;
@@ -239,6 +256,14 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   S.base={x0,y0,W,H};const vx0=x0,vy0=y0,vW=W,vH=H;if(S.zv)[x0,y0,W,H]=view();
   const s=W/vw*1.6,pt=p=>{const q=R(p);return q[0].toFixed(1)+','+q[1].toFixed(1)};
   const inView=f=>f.pts.some(p=>{const q=R(p);return q[0]>vx0-120&&q[0]<vx0+vW+120&&q[1]>vy0-120&&q[1]<vy0+vH+120});
+  const tr=trees(c),near=p=>{const q=R(p);return q[0]>vx0-120&&q[0]<vx0+vW+120&&q[1]>vy0-120&&q[1]<vy0+vH+120?q:null};
+  const woods=tr.wood.filter(P=>inView({pts:P})).map(P=>`<polygon points="${P.map(pt).join(' ')}" fill="#244a22"/>`).join('')+tr.scrub.filter(P=>inView({pts:P})).map(P=>`<polygon points="${P.map(pt).join(' ')}" fill="#3c5524"/>`).join('');
+  const icon=(list,id,k)=>list.map(near).filter(Boolean).sort((a,b)=>a[1]-b[1]).map(q=>`<use href="#${id}" transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)}) scale(${(k*s).toFixed(3)})"/>`).join('');
+  const treeIcons=icon(tr.bushes,'bush',.55)+icon(tr.pines,'pine',.6);
+  const defs=`<defs><g id="pine"><ellipse cx="1.5" cy="5.6" rx="5.5" ry="1.8" fill="rgba(0,0,0,.28)"/><rect x="-.9" y="3" width="1.8" height="3" fill="#6b4a2b"/><path d="M0-9.5L4-4H2.2L5.6 0H3.3L7.2 4H-7.2L-3.3 0H-5.6L-2.2-4H-4Z" fill="#4f9450" stroke="#16391a" stroke-width=".8" stroke-linejoin="round"/><path d="M0-8L-2.2-4.6M-1-3.2L-3.6 0M-1.6.6L-4.6 3.4" stroke="#7cbf6a" stroke-width=".7" stroke-linecap="round"/></g>
+    <g id="bush"><circle r="3.8" fill="#6f8a34" stroke="#2c3a14" stroke-width=".7"/><circle cx="-1.2" cy="-1" r=".8" fill="#ecd24c"/><circle cx="1.4" cy=".5" r=".75" fill="#ecd24c"/><circle cx="-.2" cy="1.8" r=".6" fill="#ecd24c"/></g>
+    <pattern id="sand" patternUnits="userSpaceOnUse" width="${(4*s).toFixed(2)}" height="${(4*s).toFixed(2)}"><rect width="${(4*s).toFixed(2)}" height="${(4*s).toFixed(2)}" fill="#f1e3b8"/><circle cx="${s.toFixed(2)}" cy="${s.toFixed(2)}" r="${(.42*s).toFixed(2)}" fill="#b89f66"/><circle cx="${(3*s).toFixed(2)}" cy="${(3*s).toFixed(2)}" r="${(.42*s).toFixed(2)}" fill="#b89f66"/></pattern>
+    <pattern id="wave" patternUnits="userSpaceOnUse" width="${(12*s).toFixed(2)}" height="${(7*s).toFixed(2)}"><rect width="${(12*s).toFixed(2)}" height="${(7*s).toFixed(2)}" fill="#9cc6dd"/><path d="M0 ${(3.5*s).toFixed(2)}q${(3*s).toFixed(2)} ${(-2*s).toFixed(2)} ${(6*s).toFixed(2)} 0t${(6*s).toFixed(2)} 0" fill="none" stroke="#5f93b3" stroke-width="${(.6*s).toFixed(2)}"/></pattern></defs>`;
   const shapes=[...ORDER].map(k=>cmap(c).filter(f=>f.k===k&&inView(f)).map(f=>`<polygon points="${f.pts.map(pt).join(' ')}" fill="${FILL[k]}" stroke="${EDGE[k]}" stroke-width="${(0.8*s).toFixed(2)}"/>`).join('')).join('');
   const F=R(g.flag),T=R(g.line[0]);
   const from=you||g.line[0],gy=greenYards(g,from),hz=hazards(c,g,from,!you,h.n),pl=plays(from,g,gy&&gy.mid),atTee=!you||dist(you,g.line[0])<30,lyR=gy&&h.par>3?layup(c,g,from,atTee,pl?pl.yds:gy.mid):null,ly=lyR&&lyR!=='none'?lyR:null;let over='';
@@ -262,28 +287,27 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
       <text x="${(col+sg*3*s).toFixed(1)}" y="${yb.toFixed(1)}" dy="${4*s}" text-anchor="${right?'start':'end'}" font-size="${11*s}" class="yd hzl">${bt}</text>`}
   if(you){const Y=R(you);
     if(S.acc)over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${Math.min(S.acc,60).toFixed(1)}" fill="rgba(59,140,255,.18)" stroke="rgba(59,140,255,.5)" stroke-width="${s*.8}"/>`;
-    if(!S.tap&&!ly)over+=`<line x1="${Y[0].toFixed(1)}" y1="${Y[1].toFixed(1)}" x2="${F[0].toFixed(1)}" y2="${F[1].toFixed(1)}" stroke="#fff" stroke-width="${1.6*s}" stroke-dasharray="${4*s} ${4*s}"/>`;
+    if(!S.tap&&!ly)over+=`<line x1="${Y[0].toFixed(1)}" y1="${Y[1].toFixed(1)}" x2="${F[0].toFixed(1)}" y2="${F[1].toFixed(1)}" stroke="#fff" stroke-width="${1.8*s}" stroke-dasharray="${4*s} ${4*s}"/>`;
     if(gy&&gy.tf!=null)for(const[t,v,lab]of[[gy.tf,gy.front,'F'],[gy.tb,gy.back,'B']]){const q=R([you[0]+gy.u[0]*t,you[1]+gy.u[1]*t]);
       over+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${3*s}" fill="#fff" stroke="#123" stroke-width="${.8*s}"/><text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" dx="${-7*s}" dy="${4*s}" text-anchor="end" font-size="${11*s}" class="yd">${lab} ${Math.round(v)}</text>`}}
   if(you&&pl&&gy&&!S.tap&&Math.abs(pl.aim)>=2){const A=R([g.flag[0]+gy.u[1]*pl.aim/YD,g.flag[1]-gy.u[0]*pl.aim/YD]),side=pl.aim>0;
     over+=`<circle cx="${A[0].toFixed(1)}" cy="${A[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/><circle cx="${A[0].toFixed(1)}" cy="${A[1].toFixed(1)}" r="${1.6*s}" fill="#ffd84a"/>
-      <text x="${A[0].toFixed(1)}" y="${A[1].toFixed(1)}" dx="${(side?10:-10)*s}" dy="${4*s}" text-anchor="${side?'start':'end'}" font-size="${12*s}" class="yd" style="fill:#ffd84a">Aim ${Math.abs(pl.aim)} ${side?'R':'L'}</text>`}
+      <text x="${A[0].toFixed(1)}" y="${A[1].toFixed(1)}" dx="${(side?10:-10)*s}" dy="${4*s}" text-anchor="${side?'start':'end'}" font-size="${12*s}" class="yd" style="fill:#ffd84a;stroke:rgba(0,0,0,.7)">Aim ${Math.abs(pl.aim)} ${side?'R':'L'}</text>`}
   /* suggested shot, drawn like tap-to-measure: you → target → flag, yards on each leg, club by the ring */
   if(ly&&!S.tap){const O=R(from),Q=R(ly.P),to=Math.round(dist(from,ly.P)*YD),left=Math.round(ly.leave);
-    over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${Q[0].toFixed(1)},${Q[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="#8fe3ff" stroke-width="${2.2*s}" stroke-linejoin="round"/>
+    over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${Q[0].toFixed(1)},${Q[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="rgba(10,30,20,.55)" stroke-width="${4.4*s}" stroke-linejoin="round"/><circle cx="${Q[0].toFixed(1)}" cy="${Q[1].toFixed(1)}" r="${6*s}" fill="none" stroke="rgba(10,30,20,.55)" stroke-width="${4.4*s}"/><polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${Q[0].toFixed(1)},${Q[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="#8fe3ff" stroke-width="${2.2*s}" stroke-linejoin="round"/>
       <circle cx="${Q[0].toFixed(1)}" cy="${Q[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#8fe3ff" stroke-width="${2.2*s}"/>
       <text x="${((O[0]+Q[0])/2).toFixed(1)}" y="${((O[1]+Q[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${to}</text>
       <text x="${((Q[0]+F[0])/2).toFixed(1)}" y="${((Q[1]+F[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${left}</text>
-      <text x="${Q[0].toFixed(1)}" y="${Q[1].toFixed(1)}" dx="${-10*s}" dy="${4*s}" text-anchor="end" font-size="${12*s}" class="yd" style="fill:#8fe3ff">${esc(ly.club.name)}</text>`}
+      <text x="${Q[0].toFixed(1)}" y="${Q[1].toFixed(1)}" dx="${-10*s}" dy="${4*s}" text-anchor="end" font-size="${12*s}" class="yd" style="fill:#8fe3ff;stroke:rgba(0,0,0,.7)">${esc(ly.club.name)}</text>`}
   if(S.tap){const P=R(S.tap),O=R(from),a=Math.round(dist(from,S.tap)*YD),b=Math.round(dist(S.tap,g.flag)*YD);
-    over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="var(--accent,#ffd84a)" stroke-width="${2.2*s}" stroke-linejoin="round"/>
+    over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="rgba(10,30,20,.55)" stroke-width="${4.4*s}" stroke-linejoin="round"/><circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="rgba(10,30,20,.55)" stroke-width="${4.4*s}"/><polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="var(--accent,#ffd84a)" stroke-width="${2.2*s}" stroke-linejoin="round"/>
       <circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/>
       <text x="${((O[0]+P[0])/2).toFixed(1)}" y="${((O[1]+P[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${a}</text>
       <text x="${((P[0]+F[0])/2).toFixed(1)}" y="${((P[1]+F[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${b}</text>`}
   if(you){const Y=R(you);over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${7*s}" fill="#3b8cff" stroke="#fff" stroke-width="${2.5*s}"/>`}
   svg.setAttribute('viewBox',`${x0.toFixed(1)} ${y0.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}`);
-  svg.innerHTML=`<defs><pattern id="fw" patternUnits="userSpaceOnUse" width="${16*s}" height="${16*s}"><rect width="${16*s}" height="${16*s}" fill="#6fb257"/><rect width="${16*s}" height="${8*s}" fill="#78bb5f"/></pattern></defs>
-    <rect x="${x0-800}" y="${y0-800}" width="${W+1600}" height="${H+1600}" fill="#3d7a37"/>${shapes}
+  svg.innerHTML=`${defs}<rect x="${x0-800}" y="${y0-800}" width="${W+1600}" height="${H+1600}" fill="${ROUGH}"/>${woods}${shapes}${treeIcons}
     <polyline points="${g.line.map(pt).join(' ')}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="${1.2*s}" stroke-dasharray="${2*s} ${5*s}"/>
     <circle cx="${T[0].toFixed(1)}" cy="${T[1].toFixed(1)}" r="${3.5*s}" fill="#fff" stroke="#2c5e2a" stroke-width="${s}"/>
     <g transform="translate(${F[0].toFixed(1)} ${F[1].toFixed(1)}) scale(${s})"><ellipse rx="3" ry="2" fill="#1d2a1f"/><line y2="-24" stroke="#fff" stroke-width="1.6"/><path d="M0 -24l13 5-13 5z" fill="#d6332a"/></g>${over}`;
