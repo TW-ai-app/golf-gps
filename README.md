@@ -61,3 +61,13 @@ This folder is a Git copy of the repo (Git for Windows, installed 2026-12-19; re
 
 ## Accuracy
 Phone GPS is usually ±3–5 yds in the open. Green middles come from OpenStreetMap shapes, not pin positions, so treat yards as a guide.
+
+## Weather site (`weather/`)
+
+My own forecast page at https://tw-ai-app.github.io/golf-gps/weather/ (one file, `weather/index.html`, sent with `Update GPS.bat` like the rest).
+
+- **Forecast:** Met Office UK model (`ukmo_seamless`) from Open-Meteo: free, no key. Now, wind and gusts, rain chance, UV, sunrise/sunset, a golf verdict, 48 hours hour by hour, 7 days (tap a day for its hours).
+- **Rain map:** Leaflet on OpenStreetMap tiles. *Forecast* mode shades the model's hourly rain on an 8×8 grid over the visible area (next 24 h, slider + play); *Radar* shows RainViewer radar for the last 2 hours.
+- **Places:** search, 📍 my location (only sent to the forecast service), saved places (Ayr, Troon, Girvan to start). Stored in the browser's localStorage.
+- **Look:** Scottish outdoors 08:00–18:00, dark after, same as the Hub.
+- The free forecast service limits requests per minute; the map only asks again when the view really changes.
