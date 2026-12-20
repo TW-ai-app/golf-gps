@@ -54,6 +54,26 @@ main{flex:1;position:relative}
 #hz .b::before{background:#ecdfb4}#hz .w::before{background:#4b8fc6}
 #clear{position:absolute;right:8px;top:8px;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:rgba(9,30,17,.85);font-size:14px}
 
+/* Clubs & wind tab: a pull tab on the left edge of the map; open, a panel slides out beside it */
+#ctab{position:absolute;left:0;top:8px;max-height:calc(100% - 16px);display:flex;align-items:flex-start;z-index:2;pointer-events:none}
+#ctab>*{pointer-events:auto}
+#ctabBtn{writing-mode:vertical-rl;transform:rotate(180deg);min-width:40px;min-height:96px;padding:10px 6px;border:0;border-radius:0 12px 12px 0;transform-origin:center;background:rgba(9,30,17,.88);color:var(--accent);font-weight:700;font-size:15px;letter-spacing:.02em;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#ctabBtn span{display:inline-block;transform:rotate(90deg);margin-bottom:6px}
+#ctab.open #ctabBtn{border-radius:12px 0 0 12px}
+.cbody{display:none;width:min(270px,74vw);max-height:calc(100dvh - 300px);min-height:120px;overflow:auto;background:rgba(9,30,17,.93);border-radius:0 0 14px 0;padding:10px 10px 8px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+#ctab.open .cbody{display:block}
+.cwind{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim)}.cwind svg{flex:none;color:var(--accent)}.cwind b{color:var(--ink);font-size:14px}.cwind em{color:var(--warn);font-style:normal}
+.cto{margin:8px 0 6px;font-size:13px;color:var(--dim)}.cto b{color:#fff;font-size:16px}
+.clist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.clist li{background:#174a2c;border-radius:10px;padding:7px 9px;border:1px solid transparent;font-size:13px}
+.clist li.on{border-color:rgba(255,255,255,.25)}.clist li.best{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.clist .cn{display:flex;justify-content:space-between;gap:6px}.clist .cn b{font-size:15px}.clist .cn span{color:var(--dim)}
+.clist .cv b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}.clist .cv small{color:var(--dim)}
+.clist .neg{color:var(--warn)}.clist .pos{color:#8fe3a0}
+.clist .cf{color:var(--dim)}.clist li.on .cf{color:#8fe3a0;font-weight:600}
+.cclr{margin-left:4px;min-height:32px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:#174a2c;font-size:12px}
+.cnote{margin:8px 0 0;font-size:12px;color:var(--dim)}.cnote b{color:var(--ink)}
+
 /* bottom bar */
 footer{background:var(--panel);border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center}
 #go{flex:1;min-height:52px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700;font-size:17px}
@@ -98,6 +118,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <main>
   <svg id="map" role="img" aria-label="Hole map" preserveAspectRatio="xMidYMid meet"></svg>
   <button id="clear" type="button" hidden>Clear measure</button>
+  <div id="ctab"><div class="cbody" id="ctabBody" aria-live="polite"></div><button id="ctabBtn" type="button" aria-expanded="false" aria-controls="ctabBody"><span aria-hidden="true">🏌️</span> Clubs &amp; wind</button></div>
   <div id="zoom"><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button><button id="zFit" type="button" aria-label="Show the whole view">⤢</button></div>
 </main>
 <div id="status" role="status">Tap the map to measure, or tap Locate me.</div>
@@ -322,7 +343,8 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   $('wx').innerHTML=pl?`Plays like <b>${pl.yds}</b>${bits.length?' · '+bits.join(' · '):''}`:'';
   /* hazards */
   $('hz').innerHTML=hz.slice(0,4).map(z=>`<li class="${z.k}">${z.k==='w'?'Water':'Bunker'} ${z.side==='centre'?'middle':z.side[0].toUpperCase()} <b>${Math.round(z.reach)}</b>–<b>${Math.round(z.carry)}</b></li>`).join('');
-  $('clear').hidden=!S.tap}
+  $('clear').hidden=!S.tap;
+  renderCtab(from,g,gy,atTee);if(S.ctab)$('clear').hidden=true}
 
 /* ---------- live location ---------- */
 function status(t,warn){$('status').textContent=t;$('status').classList.toggle('warn',!!warn)}
@@ -384,6 +406,40 @@ $('hole').addEventListener('change',e=>{S.hole=+e.target.value;S.tap=null;S.zv=n
 const step=d=>{const c=course(),i=c.holes.indexOf(hole()),h=c.holes[(i+d+c.holes.length)%c.holes.length];S.hole=h.n;S.tap=null;S.zv=null;$('hole').value=String(h.n);save();render()};
 $('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));
 
+/* ---------- Clubs & wind tab (left edge of the map): 3–4 clubs around the target, each with what it carries in this wind and in the gusts,
+   where it finishes against the green (or the tapped spot) and where to aim. Same maths as plays(): headwind +1%/mph, tailwind −0.5%/mph,
+   ±0.2%/°C from 20 °C, so a club's carry in the wind = its normal carry ÷ (1 + those). Crosswind drift 0.8 yd per mph per 150 yds. ---------- */
+S.ctab=store.get('ctab',false);
+function windOn(from,to){const w=S.wx;if(!w||Date.now()-w.t>6*36e5||Math.hypot(...toXY(course(),[w.lat,w.lon]))>15000)return null;
+  const b=Math.atan2(to[0]-from[0],to[1]-from[1])*180/Math.PI,rel=((w.dir-b)%360+360)%360,r=rel*Math.PI/180;
+  return{rel,spd:w.spd,gust:w.gust>w.spd?w.gust:null,head:w.spd*Math.cos(r),cross:w.spd*Math.sin(r),temp:w.temp,age:(Date.now()-w.t)/6e4}}
+const inWind=(carry,head,temp)=>Math.round(carry/(1+(head>0?head*0.01:head*0.005)+(20-temp)*0.002));
+function windWords(k){if(k.spd<3)return'Hardly any wind';
+  const f=k.head>k.spd*0.38?'into you':k.head<-k.spd*0.38?'behind you':'',s=k.cross>k.spd*0.38?'from the right':k.cross<-k.spd*0.38?'from the left':'';
+  return`${Math.round(k.spd)} mph ${[f,s].filter(Boolean).join(', ')||'across'}`}
+function renderCtab(from,g,gy,atTee){const el=$('ctabBody');$('ctab').classList.toggle('open',S.ctab);$('ctabBtn').setAttribute('aria-expanded',String(S.ctab));if(!S.ctab)return;
+  if(!S.clubs.length){el.innerHTML='<p class="cnote">Open Golf GPS from the Hub (Golf, Caddie, 📍 Open Golf GPS) to bring your clubs.</p>';return}
+  const tapped=!!S.tap,to=tapped?S.tap:g.flag,target=tapped?dist(from,S.tap)*YD:gy&&gy.mid;
+  if(!target){el.innerHTML='<p class="cnote">No yardage yet.</p>';return}
+  const k=windOn(from,to),half=gy?Math.max(4,(gy.back-gy.front)/2):5;
+  const head=`<div class="cwind">${k?`<svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true" style="transform:rotate(${(k.rel+180)%360}deg)"><path d="M0-10l6 9h-4v11h-4v-11h-4z" fill="currentColor"/></svg>
+    <span><b>${esc(windWords(k))}</b>${k.gust?`<br>gusts ${Math.round(k.gust)}`:''} · ${Math.round(k.temp)}°C${k.age>45?`<br><em>weather ${Math.round(k.age/6)/10}h old</em>`:''}</span>`
+    :`<span>No weather yet. Tap <b>🌬 Weather</b> for wind; these are normal carries.</span>`}</div>
+    <p class="cto">${tapped?'To the tapped spot':'To the middle'}: <b>${Math.round(target)}</b>${!tapped&&gy?` <small>(${Math.round(gy.front)}–${Math.round(gy.back)})</small>`:''}${tapped?' <button type="button" class="cclr" id="ctabClr">✕ Back to green</button>':''}</p>`;
+  const list=S.clubs.filter(c=>c.carry>0&&(atTee||!/driver/i.test(c.name))).map(c=>{
+    const eff=k?inWind(c.carry,k.head,k.temp):c.carry,gst=k&&k.gust?inWind(c.carry,k.head*k.gust/k.spd,k.temp):null,
+      off=eff-target,aim=k?Math.round(0.8*Math.abs(k.cross)*eff/150):0;
+    return{c,eff,gst,off,aim:aim>=2?aim*(k.cross>0?1:-1):0}});
+  if(!list.length){el.innerHTML=head+'<p class="cnote">No clubs with yards yet.</p>';return}
+  const pick=[...list].sort((a,b)=>Math.abs(a.off)-Math.abs(b.off)).slice(0,4).sort((a,b)=>b.eff-a.eff),best=pick.reduce((a,b)=>Math.abs(b.off)<Math.abs(a.off)?b:a);
+  const fin=o=>tapped?(Math.abs(o)<=3?'✓ on the spot':`${Math.abs(Math.round(o))} ${o<0?'short':'long'}`):(Math.abs(o)<=half?'✓ on the green':`${Math.round(Math.abs(o)-half)} ${o<0?'short':'long'}`);
+  el.innerHTML=head+`<ol class="clist">${pick.map(x=>{const d=x.eff-x.c.carry;
+    return`<li class="${x===best?'best':''}${Math.abs(x.off)<=(tapped?3:half)?' on':''}"><div class="cn"><b>${esc(x.c.name)}</b><span>${x.c.carry}</span></div>
+      <div class="cv">${k&&d?`→ <b>${x.eff}</b> <span class="${d<0?'neg':'pos'}">${d>0?'+':''}${d}</span>`:`<b>${x.eff}</b> carry`}${x.gst!=null&&x.gst!==x.eff?` <small>· ${x.gst} in gusts</small>`:''}</div>
+      <div class="cf">${fin(x.off)}${x.aim?` · aim ${Math.abs(x.aim)} ${x.aim>0?'R':'L'}`:''}</div></li>`}).join('')}</ol>
+    <p class="cnote">Carries, not roll. ${best?`Best: <b>${esc(best.c.name)}</b>.`:''}</p>`}
+$('ctabBtn').addEventListener('click',()=>{S.ctab=!S.ctab;store.set('ctab',S.ctab);render()});
+$('ctabBody').addEventListener('click',e=>{if(e.target.closest('#ctabClr')){S.tap=null;render()}});
 /* ---------- clubs & help sheet ---------- */
 function showClubs(){$('clubList').innerHTML=S.clubs.map(c=>`<li>${esc(c.name)}: ${c.carry}${c.total?` / ${c.total}`:''}</li>`).join('')}
 $('wxGo').addEventListener('click',()=>getWeather());

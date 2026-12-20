@@ -71,3 +71,7 @@ My own forecast page at https://tw-ai-app.github.io/golf-gps/weather/ (one file,
 - **Places:** search, 📍 my location (only sent to the forecast service), saved places (Ayr, Troon, Girvan to start). Stored in the browser's localStorage.
 - **Look:** Scottish outdoors 08:00–18:00, dark after, same as the Hub.
 - The free forecast service limits requests per minute; the map only asks again when the view really changes.
+
+## Clubs & wind tab (v12)
+
+A pull tab on the left edge of the map (`#ctab`, `renderCtab`). Open, it shows the wind for this shot (arrow relative to the hole, speed, gusts, temperature) and the 3–4 clubs or clock swings nearest the target: the middle of the green, or the tapped spot if you've tapped the map (✕ Back to green clears it). Each row: normal carry → carry in this wind (and in the gusts), where it finishes (on the green / yds short or long, using front–back) and where to aim for crosswind. The best one has a yellow outline. Same maths as *plays like*: a club's carry in the wind = carry ÷ (1 + headwind 1%/mph or tailwind −0.5%/mph + 0.2%/°C below 20 °C). Needs 🌬 Weather for wind (otherwise normal carries) and clubs from the Hub link. Open/closed is remembered on the phone.
