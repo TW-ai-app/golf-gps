@@ -146,7 +146,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="row"><button class="pri" id="shClose" type="button">Done</button></div>
 </div></dialog>
 
-<script src="courses.js"></script><script src="trees.js"></script>
+<script src="courses.js"></script><script src="trees.js"></script><script src="elev.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id), YD=1.09361;
@@ -240,10 +240,19 @@ async function getWeather(quiet){const c=course();if(S.wxBusy)return;S.wxBusy=1;
   catch{if(!quiet)status('Couldn\'t get the weather. Check you have signal, then try again.',true)}S.wxBusy=0}
 /* plays-like, same maths as the Hub's Caddie: headwind +1%/mph, tailwind −0.5%/mph, ±0.2%/°C from 20 °C, crosswind drift 0.8 yd per mph per 150 yds (aim into it).
    Wind direction is where it blows FROM; hitting direction is you → middle of the green. */
-function plays(from,g,mid){const w=S.wx;if(!w||!mid||Date.now()-w.t>6*36e5)return null;if(Math.hypot(...toXY(course(),[w.lat,w.lon]))>15000)return null;
+/* ground height (m) at a point in local metres, bilinear between the 30 m grid points of elev.js; null with no data */
+function elevAt(c,p){const E=typeof COURSE_ELEV!=='undefined'&&COURSE_ELEV[c.map||c.id];if(!E)return null;
+  const fx=(p[0]-E.x0)/E.s,fy=(p[1]-E.y0)/E.s;if(fx<0||fy<0||fx>E.nx-1||fy>E.ny-1)return null;
+  const i=Math.min(Math.floor(fx),E.nx-2),j=Math.min(Math.floor(fy),E.ny-2),u=fx-i,v=fy-j,H=(a,b)=>E.h[b*E.nx+a],a=H(i,j),b=H(i+1,j),d=H(i,j+1),e=H(i+1,j+1);
+  if([a,b,d,e].some(x=>x==null))return null;return a*(1-u)*(1-v)+b*u*(1-v)+d*(1-u)*v+e*u*v}
+/* slope: height difference to the target in yards (1 m = 1.094 yds), capped at ±15% of the distance, ignored under 2 m or with no data. + = uphill */
+function slopeYds(from,to,yds){const a=elevAt(course(),from),b=elevAt(course(),to);if(a==null||b==null)return 0;const dh=b-a;if(Math.abs(dh)<2)return 0;
+  const cap=0.15*yds;return Math.round(Math.max(-cap,Math.min(cap,dh*1.094)))}
+function plays(from,g,mid){if(!mid)return null;const w=S.wx,wxOK=w&&Date.now()-w.t<=6*36e5&&Math.hypot(...toXY(course(),[w.lat,w.lon]))<=15000,slope=slopeYds(from,g.flag,mid);
+  if(!wxOK&&!slope)return null;const base=mid+slope;if(!wxOK)return{yds:Math.round(base),slope,wind:0,temp:0,aim:0,head:0,age:0};
   const b=Math.atan2(g.flag[0]-from[0],g.flag[1]-from[1])*180/Math.PI,rel=(w.dir-b)*Math.PI/180,head=w.spd*Math.cos(rel),cross=w.spd*Math.sin(rel);
-  const wind=mid*(head>0?head*0.01:head*0.005),temp=mid*(20-w.temp)*0.002,aim=Math.round(0.8*Math.abs(cross)*mid/150)*(cross>0?1:-1);
-  return{yds:Math.round(mid+wind+temp),wind:Math.round(wind),temp:Math.round(temp),aim,head,age:(Date.now()-w.t)/6e4}}
+  const wind=base*(head>0?head*0.01:head*0.005),temp=base*(20-w.temp)*0.002,aim=Math.round(0.8*Math.abs(cross)*base/150)*(cross>0?1:-1);
+  return{yds:Math.round(base+wind+temp),slope,wind:Math.round(wind),temp:Math.round(temp),aim,head,age:(Date.now()-w.t)/6e4}}
 
 /* ---------- draw ---------- */
 /* yardage-book look: dark green rough, light fairway and greens with a thin dark edge, speckled sand, water with a wave line */
@@ -337,7 +346,7 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   const r=v=>v==null?'–':Math.round(v);$('yF').textContent=r(gy&&gy.front);$('yM').textContent=r(gy&&gy.mid);$('yB').textContent=r(gy&&gy.back);
   const tee=!you,cl=clubFor(pl?pl.yds:gy&&gy.mid,you&&dist(you,g.line[0])>30);
   $('sub').innerHTML=`${tee?'From the tee':'From you'} · Hole ${h.n}, par ${h.par}${h.est?'?':''}${S.acc&&you?` · ±${Math.round(S.acc*YD)} yds`:''}${cl&&!ly&&(!tee||h.par===3)?` · <b>${esc(cl.name)}</b> (${cl.carry})`:''}`;
-  const bits=pl?[pl.head>0.5&&pl.wind?`into wind +${pl.wind}`:pl.head<-0.5&&pl.wind?`wind helping ${pl.wind}`:'',Math.abs(pl.temp)>=1?(pl.temp>0?`cold +${pl.temp}`:`warm ${pl.temp}`):'',Math.abs(pl.aim)>=2?`aim ${Math.abs(pl.aim)} ${pl.aim>0?'R':'L'}`:'',pl.age>45?`weather ${Math.round(pl.age/60*10)/10}h old`:''].filter(Boolean):[];
+  const bits=pl?[pl.head>0.5&&pl.wind?`into wind +${pl.wind}`:pl.head<-0.5&&pl.wind?`wind helping ${pl.wind}`:'',Math.abs(pl.temp)>=1?(pl.temp>0?`cold +${pl.temp}`:`warm ${pl.temp}`):'',Math.abs(pl.aim)>=2?`aim ${Math.abs(pl.aim)} ${pl.aim>0?'R':'L'}`:'',pl.slope?`${pl.slope>0?'uphill +':'downhill −'}${Math.abs(pl.slope)}`:'',pl.age>45?`weather ${Math.round(pl.age/60*10)/10}h old`:''].filter(Boolean):[];
   const lc=ly&&clubFor(ly.leave,true);
   $('lay').innerHTML=ly?`Suggested: <b>${esc(ly.club.name)}</b> (${ly.club.total||ly.club.carry})${ly.noFw?' down the middle':' to the fairway'} → leaves <b>${Math.round(ly.leave)}</b>${lc?` (${esc(lc.name)})`:''}`:lyR==='none'?'No lay-up spot clear of sand on the map here: pick your own target.':'';
   $('wx').innerHTML=pl?`Plays like <b>${pl.yds}</b>${bits.length?' · '+bits.join(' · '):''}`:'';
@@ -419,13 +428,13 @@ function windWords(k){if(k.spd<3)return'Hardly any wind';
   return`${Math.round(k.spd)} mph ${[f,s].filter(Boolean).join(', ')||'across'}`}
 function renderCtab(from,g,gy,atTee){const el=$('ctabBody');$('ctab').classList.toggle('open',S.ctab);$('ctabBtn').setAttribute('aria-expanded',String(S.ctab));if(!S.ctab)return;
   if(!S.clubs.length){el.innerHTML='<p class="cnote">Open Golf GPS from the Hub (Golf, Caddie, 📍 Open Golf GPS) to bring your clubs.</p>';return}
-  const tapped=!!S.tap,to=tapped?S.tap:g.flag,target=tapped?dist(from,S.tap)*YD:gy&&gy.mid;
+  const tapped=!!S.tap,to=tapped?S.tap:g.flag,raw=tapped?dist(from,S.tap)*YD:gy&&gy.mid,sl=raw?slopeYds(from,to,raw):0,target=raw&&raw+sl;
   if(!target){el.innerHTML='<p class="cnote">No yardage yet.</p>';return}
   const k=windOn(from,to),half=gy?Math.max(4,(gy.back-gy.front)/2):5;
   const head=`<div class="cwind">${k?`<svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true" style="transform:rotate(${(k.rel+180)%360}deg)"><path d="M0-10l6 9h-4v11h-4v-11h-4z" fill="currentColor"/></svg>
     <span><b>${esc(windWords(k))}</b>${k.gust?`<br>gusts ${Math.round(k.gust)}`:''} · ${Math.round(k.temp)}°C${k.age>45?`<br><em>weather ${Math.round(k.age/6)/10}h old</em>`:''}</span>`
     :`<span>No weather yet. Tap <b>🌬 Weather</b> for wind; these are normal carries.</span>`}</div>
-    <p class="cto">${tapped?'To the tapped spot':'To the middle'}: <b>${Math.round(target)}</b>${!tapped&&gy?` <small>(${Math.round(gy.front)}–${Math.round(gy.back)})</small>`:''}${tapped?' <button type="button" class="cclr" id="ctabClr">✕ Back to green</button>':''}</p>`;
+    <p class="cto">${tapped?'To the tapped spot':'To the middle'}: <b>${Math.round(target)}</b>${sl?` <small>${sl>0?'uphill +':'downhill −'}${Math.abs(sl)}</small>`:''}${!tapped&&gy?` <small>(${Math.round(gy.front)}–${Math.round(gy.back)})</small>`:''}${tapped?' <button type="button" class="cclr" id="ctabClr">✕ Back to green</button>':''}</p>`;
   const list=S.clubs.filter(c=>c.carry>0&&(atTee||!/driver/i.test(c.name))).map(c=>{
     const eff=k?inWind(c.carry,k.head,k.temp):c.carry,gst=k&&k.gust?inWind(c.carry,k.head*k.gust/k.spd,k.temp):null,
       off=eff-target,aim=k?Math.round(0.8*Math.abs(k.cross)*eff/150):0;

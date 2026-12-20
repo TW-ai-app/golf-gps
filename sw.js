@@ -1,7 +1,7 @@
 /* Offline support: keeps the page and course data on the phone so it works with no signal on the course.
    Bump VERSION whenever any file changes, so phones pick up the new copy. */
-const VERSION = 'golf-gps-v12';
-const FILES = ['./', 'index.html', 'courses.js', 'trees.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'golf-gps-v13';
+const FILES = ['./', 'index.html', 'courses.js', 'trees.js', 'elev.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
