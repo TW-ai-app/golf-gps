@@ -57,10 +57,11 @@ main{flex:1;position:relative}
 /* Clubs & wind tab: a pull tab on the left edge of the map; open, a panel slides out beside it */
 #ctab{position:absolute;left:0;top:8px;max-height:calc(100% - 16px);display:flex;align-items:flex-start;z-index:2;pointer-events:none}
 #ctab>*{pointer-events:auto}
-#ctabBtn{writing-mode:vertical-rl;transform:rotate(180deg);min-width:40px;min-height:96px;padding:10px 6px;border:0;border-radius:0 12px 12px 0;transform-origin:center;background:rgba(9,30,17,.88);color:var(--accent);font-weight:700;font-size:15px;letter-spacing:.02em;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#ctabBtn{writing-mode:vertical-rl;transform:rotate(180deg);min-width:44px;min-height:96px;padding:10px 6px;border:0;border-radius:0 12px 12px 0;transform-origin:center;background:rgba(9,30,17,.88);color:var(--accent);font-weight:700;font-size:15px;letter-spacing:.02em;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 #ctabBtn span{display:inline-block;transform:rotate(90deg);margin-bottom:6px}
 #ctab.open #ctabBtn{border-radius:12px 0 0 12px}
-.cbody{display:none;width:min(270px,74vw);max-height:calc(100dvh - 300px);min-height:120px;overflow:auto;background:rgba(9,30,17,.93);border-radius:0 0 14px 0;padding:10px 10px 8px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+.cbody{display:none;width:min(270px,74vw);max-height:max(110px,calc(100dvh - 300px));min-height:0;overflow:auto;background:rgba(9,30,17,.93);border-radius:0 0 14px 0;padding:10px 10px 8px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 #ctab.open .cbody{display:block}
 .cwind{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--dim)}.cwind svg{flex:none;color:var(--accent)}.cwind b{color:var(--ink);font-size:14px}.cwind em{color:var(--warn);font-style:normal}
 .cto{margin:8px 0 6px;font-size:13px;color:var(--dim)}.cto b{color:#fff;font-size:16px}
@@ -71,7 +72,7 @@ main{flex:1;position:relative}
 .clist .cv b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}.clist .cv small{color:var(--dim)}
 .clist .neg{color:var(--warn)}.clist .pos{color:#8fe3a0}
 .clist .cf{color:var(--dim)}.clist li.on .cf{color:#8fe3a0;font-weight:600}
-.cclr{margin-left:4px;min-height:32px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:#174a2c;font-size:12px}
+.cclr{margin-left:4px;min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#174a2c;font-size:12px}
 .cnote{margin:8px 0 0;font-size:12px;color:var(--dim)}.cnote b{color:var(--ink)}
 
 /* bottom bar */
@@ -118,7 +119,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <main>
   <svg id="map" role="img" aria-label="Hole map" preserveAspectRatio="xMidYMid meet"></svg>
   <button id="clear" type="button" hidden>Clear measure</button>
-  <div id="ctab"><div class="cbody" id="ctabBody" aria-live="polite"></div><button id="ctabBtn" type="button" aria-expanded="false" aria-controls="ctabBody"><span aria-hidden="true">🏌️</span> Clubs &amp; wind</button></div>
+  <div id="ctab"><div class="cbody" id="ctabBody"></div><span id="ctabLive" class="sr" aria-live="polite" role="status"></span><button id="ctabBtn" type="button" aria-expanded="false" aria-controls="ctabBody"><span aria-hidden="true">🏌️</span> Clubs &amp; wind</button></div>
   <div id="zoom"><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button><button id="zFit" type="button" aria-label="Show the whole view">⤢</button></div>
 </main>
 <div id="status" role="status">Tap the map to measure, or tap Locate me.</div>
@@ -421,22 +422,28 @@ $('prev').addEventListener('click',()=>step(-1));$('next').addEventListener('cli
 S.ctab=store.get('ctab',false);
 function windOn(from,to){const w=S.wx;if(!w||Date.now()-w.t>6*36e5||Math.hypot(...toXY(course(),[w.lat,w.lon]))>15000)return null;
   const b=Math.atan2(to[0]-from[0],to[1]-from[1])*180/Math.PI,rel=((w.dir-b)%360+360)%360,r=rel*Math.PI/180;
-  return{rel,spd:w.spd,gust:w.gust>w.spd?w.gust:null,head:w.spd*Math.cos(r),cross:w.spd*Math.sin(r),temp:w.temp,age:(Date.now()-w.t)/6e4}}
-const inWind=(carry,head,temp)=>Math.round(carry/(1+(head>0?head*0.01:head*0.005)+(20-temp)*0.002));
+  return{rel,spd:w.spd,gust:w.spd>=1&&w.gust>w.spd+0.5?w.gust:null,gh:(w.gust||0)*Math.cos(r),head:w.spd*Math.cos(r),cross:w.spd*Math.sin(r),temp:w.temp,age:(Date.now()-w.t)/6e4}}
+/* same factor as plays(): plays-like yards = yards x (1 + f), so a club's carry in the wind = carry - yards x f */
+const windF=(head,temp)=>(head>0?head*0.01:head*0.005)+(20-temp)*0.002;
+function hasElev(c){const E=typeof COURSE_ELEV!=='undefined'&&COURSE_ELEV[c.map||c.id];return !!E&&Array.isArray(E.h)&&E.h.some(x=>x!=null)}
+function wxStale(){const w=S.wx;return w&&Date.now()-w.t>6*36e5?Math.round((Date.now()-w.t)/36e5):0}
 function windWords(k){if(k.spd<3)return'Hardly any wind';
   const f=k.head>k.spd*0.38?'into you':k.head<-k.spd*0.38?'behind you':'',s=k.cross>k.spd*0.38?'from the right':k.cross<-k.spd*0.38?'from the left':'';
   return`${Math.round(k.spd)} mph ${[f,s].filter(Boolean).join(', ')||'across'}`}
-function renderCtab(from,g,gy,atTee){const el=$('ctabBody');$('ctab').classList.toggle('open',S.ctab);$('ctabBtn').setAttribute('aria-expanded',String(S.ctab));if(!S.ctab)return;
+function setCtab(el,h){if(el._h===h)return;el._h=h;const had=document.activeElement&&document.activeElement.id,top=el.scrollTop;el.innerHTML=h;el.scrollTop=top;
+  if(had){const n=document.getElementById(had);if(n&&el.contains(n))n.focus({preventScroll:true})}
+  const b=el.querySelector('.cnote b');const live=b?'Best club: '+b.textContent:'';const L=$('ctabLive');if(L&&L._v!==live){L._v=live;L.textContent=live}}
+function renderCtab(from,g,gy,atTee){const el0=$('ctabBody'),el={set innerHTML(h){setCtab(el0,h)}};$('ctab').classList.toggle('open',S.ctab);$('ctabBtn').setAttribute('aria-expanded',String(S.ctab));if(!S.ctab)return;
   if(!S.clubs.length){el.innerHTML='<p class="cnote">Open Golf GPS from the Hub (Golf, Caddie, 📍 Open Golf GPS) to bring your clubs.</p>';return}
   const tapped=!!S.tap,to=tapped?S.tap:g.flag,raw=tapped?dist(from,S.tap)*YD:gy&&gy.mid,sl=raw?slopeYds(from,to,raw):0,target=raw&&raw+sl;
   if(!target){el.innerHTML='<p class="cnote">No yardage yet.</p>';return}
   const k=windOn(from,to),half=gy?Math.max(4,(gy.back-gy.front)/2):5;
   const head=`<div class="cwind">${k?`<svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true" style="transform:rotate(${(k.rel+180)%360}deg)"><path d="M0-10l6 9h-4v11h-4v-11h-4z" fill="currentColor"/></svg>
     <span><b>${esc(windWords(k))}</b>${k.gust?`<br>gusts ${Math.round(k.gust)}`:''} · ${Math.round(k.temp)}°C${k.age>45?`<br><em>weather ${Math.round(k.age/6)/10}h old</em>`:''}</span>`
-    :`<span>No weather yet. Tap <b>🌬 Weather</b> for wind; these are normal carries.</span>`}</div>
+    :`<span>${wxStale()?`Weather from ${wxStale()} h ago, out of date. Tap <b>🌬 Weather</b> to update; these are normal carries.`:`No weather yet. Tap <b>🌬 Weather</b> for wind; these are normal carries.`}</span>`}</div>${hasElev(course())?'':'<p class="cnote">No slope data for this course yet.</p>'}
     <p class="cto">${tapped?'To the tapped spot':'To the middle'}: <b>${Math.round(target)}</b>${sl?` <small>${sl>0?'uphill +':'downhill −'}${Math.abs(sl)}</small>`:''}${!tapped&&gy?` <small>(${Math.round(gy.front)}–${Math.round(gy.back)})</small>`:''}${tapped?' <button type="button" class="cclr" id="ctabClr">✕ Back to green</button>':''}</p>`;
   const list=S.clubs.filter(c=>c.carry>0&&(atTee||!/driver/i.test(c.name))).map(c=>{
-    const eff=k?inWind(c.carry,k.head,k.temp):c.carry,gst=k&&k.gust?inWind(c.carry,k.head*k.gust/k.spd,k.temp):null,
+    const f=k?windF(k.head,k.temp):0,eff=k?Math.round(c.carry-target*f):c.carry,gst=k&&k.gust?Math.round(c.carry-target*windF(k.gh,k.temp)):null,
       off=eff-target,aim=k?Math.round(0.8*Math.abs(k.cross)*eff/150):0;
     return{c,eff,gst,off,aim:aim>=2?aim*(k.cross>0?1:-1):0}});
   if(!list.length){el.innerHTML=head+'<p class="cnote">No clubs with yards yet.</p>';return}
