@@ -209,6 +209,8 @@ function clubFor(y,offTee){const cs=S.clubs.filter(c=>c.carry>0&&!(offTee&&/driv
    landing and finishing at least ~10 yds clear of sand and water, and leaving at least a full shot with your shortest club ---------- */
 const inPoly=(p,P)=>{let a=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const s=P[i],t=P[j];if((s[1]>p[1])!==(t[1]>p[1])&&p[0]<(t[0]-s[0])*(p[1]-s[1])/(t[1]-s[1])+s[0])a=!a}return a};
 const polyGap=(p,P)=>{if(inPoly(p,P))return 0;let d=1e9;for(let i=0;i<P.length;i++)d=Math.min(d,segDist(p,P[i],P[(i+1)%P.length]));return d};
+/* slope for the suggested shot: metres along the line from `from` (unit ux,uy) at which the ball has played `yds`; a fixed 1 m scan, flat ground gives yds/YD exactly */
+function reachM(from,ux,uy,yds){const flat=yds/YD;for(let d=flat*0.85;d<=flat*1.2;d++){const sl=slopeYds(from,[from[0]+ux*d,from[1]+uy*d],d*YD);if(d*YD+sl>=yds)return sl?d:flat}return flat}
 function layup(c,g,from,tee,target){
   const full=S.clubs.filter(k=>k.carry>0&&!/→|\(/.test(k.name)&&(tee||!/driver/i.test(k.name)));if(!full.length||!target)return null;
   if(target<=Math.max(...full.map(k=>k.carry))+3)return null;/* you can reach: no lay-up */
@@ -220,11 +222,11 @@ function layup(c,g,from,tee,target){
   let k0=0,bd=1e9;path.forEach((p,i)=>{const d=dist(p,from);if(d<bd){bd=d;k0=i}});path=path.slice(k0);
   const minLeave=Math.min(...full.map(k=>k.carry))-5;let best=null;
   for(const clear of[9,4]){if(best)break;/* first ~10 yds clear of sand and water; if nothing fits, ~4 yds */
-  for(const club of full){const tot=(club.total||club.carry)/YD,car=club.carry/YD,i=path.findIndex(p=>dist(p,from)>=tot);if(i<0)continue;
+  for(const club of full){const tot=club.total||club.carry,i=path.findIndex(p=>{const y=dist(p,from)*YD;return y+slopeYds(from,p,y)>=tot});if(i<0)continue;/* finishes where the plays-like yards reach the total */
     const base=path[i],nx=path[Math.min(i+1,path.length-1)],pv=path[Math.max(i-1,0)],dl=dist(nx,pv)||1,perp=[-(nx[1]-pv[1])/dl,(nx[0]-pv[0])/dl];
     for(const off of[0,-6,6,-12,12,-18,18]){const P=[base[0]+perp[0]*off,base[1]+perp[1]*off];/* try the middle, then either side */
       if(noFw?Math.abs(off)>12:(!fw.some(f=>inPoly(P,f.pts))||cut.some(f=>inPoly(P,f.pts))))continue;
-      const D=dist(from,P),C=[from[0]+(P[0]-from[0])*car/D,from[1]+(P[1]-from[1])*car/D];/* C = where it lands, P = where it finishes */
+      const D=dist(from,P),ux=(P[0]-from[0])/D,uy=(P[1]-from[1])/D,car=reachM(from,ux,uy,club.carry),C=[from[0]+ux*car,from[1]+uy*car];/* C = where it lands, P = where it finishes */
       if(hz.some(f=>polyGap(P,f.pts)<clear||polyGap(C,f.pts)<clear))continue;
       const leave=dist(P,g.flag)*YD;if(leave<minLeave||(club.total||club.carry)<maxTot*0.6)continue;/* no silly short lay-ups */
       const score=leave+Math.abs(off)*0.5;if(!best||score<best.score)best={club,P,leave,score,noFw};break}}}
@@ -305,6 +307,9 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   if(you&&gy&&gy.tf!=null)for(const t of[gy.tf,gy.tb]){const q=R([you[0]+gy.u[0]*t,you[1]+gy.u[1]*t]);placed.push({x0:q[0]-50*s,x1:q[0]+5*s,y:q[1]})}/* room for the F / B labels */
   if(you&&pl&&gy&&!S.tap&&Math.abs(pl.aim)>=2){const A=R([g.flag[0]+gy.u[1]*pl.aim/YD,g.flag[1]-gy.u[0]*pl.aim/YD]);placed.push(pl.aim>0?{x0:A[0]-8*s,x1:A[0]+62*s,y:A[1]}:{x0:A[0]-62*s,x1:A[0]+8*s,y:A[1]})}/* and the aim label */
   if(ly&&!S.tap){const O=R(from),Q=R(ly.P);placed.push({x0:Q[0]-80*s,x1:Q[0]+8*s,y:Q[1]},{x0:(O[0]+Q[0])/2,x1:(O[0]+Q[0])/2+45*s,y:(O[1]+Q[1])/2-5*s},{x0:(Q[0]+F[0])/2,x1:(Q[0]+F[0])/2+45*s,y:(Q[1]+F[1])/2-5*s})}/* and the suggested-shot label */
+  /* tap to measure on a slope: a second, smaller line under the first leg's yards (above it if the second leg's yards are just below) */
+  let tsl=null;if(S.tap){const y=dist(from,S.tap)*YD,sl=slopeYds(from,S.tap,y);if(sl){const O=R(from),P=R(S.tap),x=(O[0]+P[0])/2+9*s,ly1=(O[1]+P[1])/2,ex=(P[0]+F[0])/2+9*s,ey=(P[1]+F[1])/2,up=ey>ly1&&ey-ly1<28*s&&Math.abs(ex-x)<60*s;
+    tsl={x,y:ly1+(up?-15:14)*s,t:`slope ${Math.round(y+sl)}`};placed.push({x0:x,x1:x+62*s,y:tsl.y})}}
   /* each bunker / water: two thin lines across its front and back edge, running out to the side away from this hole (they may cross the next hole), with the yards at the end */
   const path=[...g.line,g.flag].map(R),pathX=y=>{for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];if((y-a[1])*(y-b[1])<=0&&a[1]!==b[1])return a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1])}return axis};
   for(const z of hz){const q=z.f.pts.map(R),bx0=Math.min(...q.map(p=>p[0])),bx1=Math.max(...q.map(p=>p[0])),cy=(Math.min(...q.map(p=>p[1]))+Math.max(...q.map(p=>p[1])))/2,right=(bx0+bx1)/2>=pathX(cy);
@@ -334,7 +339,7 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   if(S.tap){const P=R(S.tap),O=R(from),a=Math.round(dist(from,S.tap)*YD),b=Math.round(dist(S.tap,g.flag)*YD);
     over+=`<polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="rgba(10,30,20,.55)" stroke-width="${4.4*s}" stroke-linejoin="round"/><circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="rgba(10,30,20,.55)" stroke-width="${4.4*s}"/><polyline points="${O[0].toFixed(1)},${O[1].toFixed(1)} ${P[0].toFixed(1)},${P[1].toFixed(1)} ${F[0].toFixed(1)},${F[1].toFixed(1)}" fill="none" stroke="var(--accent,#ffd84a)" stroke-width="${2.2*s}" stroke-linejoin="round"/>
       <circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/>
-      <text x="${((O[0]+P[0])/2).toFixed(1)}" y="${((O[1]+P[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${a}</text>
+      <text x="${((O[0]+P[0])/2).toFixed(1)}" y="${((O[1]+P[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${a}</text>${tsl?`<text x="${tsl.x.toFixed(1)}" y="${tsl.y.toFixed(1)}" font-size="${12*s}" class="yd tsl">${tsl.t}</text>`:''}
       <text x="${((P[0]+F[0])/2).toFixed(1)}" y="${((P[1]+F[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${b}</text>`}
   if(you){const Y=R(you);over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${7*s}" fill="#3b8cff" stroke="#fff" stroke-width="${2.5*s}"/>`}
   svg.setAttribute('viewBox',`${x0.toFixed(1)} ${y0.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}`);
@@ -348,7 +353,7 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   const tee=!you,cl=clubFor(pl?pl.yds:gy&&gy.mid,you&&dist(you,g.line[0])>30);
   $('sub').innerHTML=`${tee?'From the tee':'From you'} · Hole ${h.n}, par ${h.par}${h.est?'?':''}${S.acc&&you?` · ±${Math.round(S.acc*YD)} yds`:''}${cl&&!ly&&(!tee||h.par===3)?` · <b>${esc(cl.name)}</b> (${cl.carry})`:''}`;
   const bits=pl?[pl.head>0.5&&pl.wind?`into wind +${pl.wind}`:pl.head<-0.5&&pl.wind?`wind helping ${pl.wind}`:'',Math.abs(pl.temp)>=1?(pl.temp>0?`cold +${pl.temp}`:`warm ${pl.temp}`):'',Math.abs(pl.aim)>=2?`aim ${Math.abs(pl.aim)} ${pl.aim>0?'R':'L'}`:'',pl.slope?`${pl.slope>0?'uphill +':'downhill −'}${Math.abs(pl.slope)}`:'',pl.age>45?`weather ${Math.round(pl.age/60*10)/10}h old`:''].filter(Boolean):[];
-  const lc=ly&&clubFor(ly.leave,true);
+  const lc=ly&&clubFor(ly.leave+slopeYds(ly.P,g.flag,ly.leave),true);/* next shot: its plays-like yards with slope */
   $('lay').innerHTML=ly?`Suggested: <b>${esc(ly.club.name)}</b> (${ly.club.total||ly.club.carry})${ly.noFw?' down the middle':' to the fairway'} → leaves <b>${Math.round(ly.leave)}</b>${lc?` (${esc(lc.name)})`:''}`:lyR==='none'?'No lay-up spot clear of sand on the map here: pick your own target.':'';
   $('wx').innerHTML=pl?`Plays like <b>${pl.yds}</b>${bits.length?' · '+bits.join(' · '):''}`:'';
   /* hazards */
