@@ -53,6 +53,13 @@ main{flex:1;position:relative}
 #hz .w::before,#hz .b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
 #hz .b::before{background:#ecdfb4}#hz .w::before{background:#4b8fc6}
 #clear{position:absolute;right:8px;top:8px;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:rgba(9,30,17,.85);font-size:14px}
+/* mark shot: bottom left of the map; the chip is narrow and stacked so it stays clear of your dot (bottom middle) and the zoom buttons */
+#mark{position:absolute;left:8px;bottom:8px}
+#mark[hidden],#mark [hidden]{display:none}
+#mark button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:0;background:rgba(9,30,17,.85);font-size:14px}
+#markChip{width:152px;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;background:rgba(9,30,17,.85);font-size:14px}
+#markChip span{width:100%;padding:0 4px;line-height:1.3;font-variant-numeric:tabular-nums}#markChip b{font-size:18px}
+#mark #markChip button{padding:0 6px;background:#174a2c;border:1px solid var(--line)}#markAgain{flex:1}
 
 /* Clubs & wind tab: a pull tab on the left edge of the map; open, a panel slides out beside it */
 #ctab{position:absolute;left:0;top:8px;max-height:calc(100% - 16px);display:flex;align-items:flex-start;z-index:2;pointer-events:none}
@@ -119,6 +126,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <main>
   <svg id="map" role="img" aria-label="Hole map" preserveAspectRatio="xMidYMid meet"></svg>
   <button id="clear" type="button" hidden>Clear measure</button>
+  <div id="mark" hidden><button id="markBtn" type="button">📌 Mark shot</button><div id="markChip" hidden><span id="markYds"></span><button id="markAgain" type="button">Mark again</button><button id="markX" type="button" aria-label="Clear mark">✕</button></div></div>
   <div id="ctab"><div class="cbody" id="ctabBody"></div><span id="ctabLive" class="sr" aria-live="polite" role="status"></span><button id="ctabBtn" type="button" aria-expanded="false" aria-controls="ctabBody"><span aria-hidden="true">🏌️</span> Clubs &amp; wind</button></div>
   <div id="zoom"><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button><button id="zFit" type="button" aria-label="Show the whole view">⤢</button></div>
 </main>
@@ -131,7 +139,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <dialog id="sheet" aria-labelledby="shT"><div class="sheet">
   <h2 id="shT">Golf GPS</h2>
-  <p>Your location is used only on this phone. It is never sent or saved anywhere.</p>
+  <p>Your location is used only on this phone. It is never sent anywhere. A marked shot is saved on this phone until you clear it, or the app drops it (after 20 minutes, or over 600 yards away).</p>
   <label><input type="checkbox" id="auto" checked> Pick the hole for me from where I am</label>
   <label><input type="checkbox" id="awake" checked> Keep the screen on while tracking</label>
   <h3>My clubs</h3>
@@ -193,7 +201,7 @@ function hazards(c,g,you,tee,n){const L=dist(g.flag,you);if(!L)return[];const u=
     out.push({k:f.k,f,reach:lo*YD,carry:hi*YD,side:Math.abs(lat)<8?'centre':lat>0?'left':'right'})}  return out.sort((a,b)=>a.reach-b.reach)}
 
 /* ---------- state ---------- */
-const S={wx:store.get('wx',null),course:store.get('course',COURSES[0].id),hole:store.get('hole',1),you:null,youLL:null,acc:null,tap:null,watch:null,lock:null,clubs:store.get('clubs',[])};
+const S={wx:store.get('wx',null),course:store.get('course',COURSES[0].id),hole:store.get('hole',1),you:null,youLL:null,acc:null,tap:null,watch:null,lock:null,clubs:store.get('clubs',[]),mark:store.get('mark',null),live:false};
 const course=()=>COURSES.find(c=>c.id===S.course)||COURSES[0];
 const hole=()=>{const c=course();return c.holes.find(h=>h.n===S.hole)||c.holes[0]};
 function save(){store.set('course',S.course);store.set('hole',S.hole)}
@@ -276,7 +284,7 @@ function trees(c){const id=c.map||c.id;if(TREES[id])return TREES[id];
   for(const a of T.row||[]){const L=poly(a);for(let i=1;i<L.length;i++){const A=L[i-1],B=L[i],n=Math.max(1,Math.round(dist(A,B)/9));for(let k=0;k<n;k++){const p=[A[0]+(B[0]-A[0])*k/n,A[1]+(B[1]-A[1])*k/n];if(clear(p))pines.push(p)}}}
   const t=T.tree||[];for(let i=0;i<t.length;i+=2)if(clear([t[i],t[i+1]]))pines.push([t[i],t[i+1]]);
   return TREES[id]={wood,scrub,pines,bushes}}
-function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('map');
+function render(){renderMark();const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('map');
   /* is your dot on this hole? */
   const onHole=S.you&&holeDist(c,h,S.you)<500,you=onHole?S.you:null;
   /* view: whole hole, or you + green once you are on it */
@@ -341,6 +349,8 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
       <circle cx="${P[0].toFixed(1)}" cy="${P[1].toFixed(1)}" r="${6*s}" fill="none" stroke="#ffd84a" stroke-width="${2.2*s}"/>
       <text x="${((O[0]+P[0])/2).toFixed(1)}" y="${((O[1]+P[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${a}</text>${tsl?`<text x="${tsl.x.toFixed(1)}" y="${tsl.y.toFixed(1)}" font-size="${12*s}" class="yd tsl">${tsl.t}</text>`:''}
       <text x="${((P[0]+F[0])/2).toFixed(1)}" y="${((P[1]+F[1])/2).toFixed(1)}" dx="${9*s}" font-size="${15*s}" class="yd">${b}</text>`}
+  /* the marked shot: a pin with its point on the spot (not part of the view, so it never changes the zoom); under your dot, its head shows above it */
+  if(S.mark){const M=R(toXY(c,S.mark.ll));over+=`<g class="markpin" transform="translate(${M[0].toFixed(1)} ${M[1].toFixed(1)}) scale(${s})"><path d="M0 0C-2-6-8-10-8-16A8 8 0 1 1 8-16C8-10 2-6 0 0Z" fill="#c2338a" stroke="#fff" stroke-width="1.6"/><circle cy="-16" r="3" fill="#fff"/></g>`}
   if(you){const Y=R(you);over+=`<circle cx="${Y[0].toFixed(1)}" cy="${Y[1].toFixed(1)}" r="${7*s}" fill="#3b8cff" stroke="#fff" stroke-width="${2.5*s}"/>`}
   svg.setAttribute('viewBox',`${x0.toFixed(1)} ${y0.toFixed(1)} ${W.toFixed(1)} ${H.toFixed(1)}`);
   svg.innerHTML=`${defs}<rect x="${x0-800}" y="${y0-800}" width="${W+1600}" height="${H+1600}" fill="${ROUGH}"/>${woods}${shapes}${treeIcons}
@@ -361,9 +371,24 @@ function render(){const c=course(),h=hole(),g=holeGeo(c,h),R=p=>rot(g,p),svg=$('
   $('clear').hidden=!S.tap;
   renderCtab(from,g,gy,atTee);if(S.ctab)$('clear').hidden=true}
 
+/* ---------- mark shot: mark where you hit from, walk to the ball, read the yards (straight line, roll included, no slope or wind).
+   Saved on the phone so a locked screen or reload keeps it; dropped after 20 minutes or once a usable fix (±50 m or better) is over 600 yds away ---------- */
+const MARK_MAX_AGE=20*6e4, MARK_MAX_YDS=600, MARK_WEAK=20/* metres */;
+function setMark(m){S.mark=m;store.set('mark',m)}
+function renderMark(){let m=S.mark,y=0;if(m&&!(Array.isArray(m.ll)&&Date.now()-m.t<=MARK_MAX_AGE)){setMark(null);m=null}
+  if(m&&S.live){y=dist(toXY(course(),m.ll),toXY(course(),S.youLL))*YD;if(y>MARK_MAX_YDS&&!(S.acc>50)){setMark(null);m=null}}
+  /* only with a fix from this tracking session (S.youLL stays set after stopping), and not over the open Clubs & wind panel */
+  $('mark').hidden=!S.live||S.ctab;$('markBtn').hidden=!!m;$('markChip').hidden=!m;if(!m||!S.live)return;
+  const weak=m.acc>MARK_WEAK||S.acc>MARK_WEAK,h=weak?`about <b>${Math.round(y)}</b> (±${Math.round(Math.hypot(m.acc||0,S.acc||0)*YD)}) yds from mark`:`<b>${Math.round(y)}</b> yds from mark`;
+  if($('markYds').innerHTML!==h)$('markYds').innerHTML=h}
+const markHere=()=>{if(!S.live)return;setMark({ll:[...S.youLL],acc:S.acc,t:Date.now()});render()};
+$('markBtn').addEventListener('click',markHere);$('markAgain').addEventListener('click',markHere);
+$('markX').addEventListener('click',()=>{setMark(null);render()});
+setInterval(()=>{if(S.mark&&Date.now()-S.mark.t>MARK_MAX_AGE)render()},30000);/* take the pin off when it gets too old */
+
 /* ---------- live location ---------- */
 function status(t,warn){$('status').textContent=t;$('status').classList.toggle('warn',!!warn)}
-function onFix(lat,lon,acc){S.youLL=[lat,lon];S.acc=acc;const c=course();if(S.wx&&Date.now()-S.wx.t>18e5&&navigator.onLine)getWeather(1);
+function onFix(lat,lon,acc){S.youLL=[lat,lon];S.acc=acc;S.live=true;const c=course();if(S.wx&&Date.now()-S.wx.t>18e5&&navigator.onLine)getWeather(1);
   if($('auto').checked){const n=nearestHole([lat,lon]),here=holeDist(c,hole(),toXY(c,[lat,lon]));
     if(n&&n.d<300&&(n.c!==c||n.h.n!==S.hole)&&here>60&&n.d<here-25){setHole(n.c,n.h);status(`On ${n.c.name}, hole ${n.h.n}.`)}}
   S.you=toXY(course(),[lat,lon]);
@@ -377,9 +402,10 @@ function start(){if(DEMO)return demo();if(!('geolocation' in navigator))return s
   status('Finding you…');S.watch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy),onErr,{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
   $('go').textContent='■ Stop tracking';$('go').classList.add('on');wake()}
 function stop(){if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);clearInterval(S.demo);S.watch=null;S.demo=null;S.lock?.release?.();S.lock=null;
-  $('go').textContent='📍 Locate me';$('go').classList.remove('on')}
+  $('go').textContent='📍 Locate me';$('go').classList.remove('on');S.live=false;renderMark()}
 $('go').addEventListener('click',()=>S.watch!=null||S.demo?(stop(),S.you=null,S.acc=null,render(),status('Stopped. Tap the map to measure from the tee.')):start());
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(S.watch!=null||S.demo))wake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){S.live=false;renderMark()}/* after a locked screen, wait for a fresh fix */
+  if(document.visibilityState==='visible'&&(S.watch!=null||S.demo))wake()});
 
 /* test mode (#demo in the address): walks you from this hole's tee towards the green, no GPS used */
 const DEMO=location.hash==='#demo';
